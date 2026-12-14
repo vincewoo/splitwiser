@@ -33,14 +33,24 @@ describe('initialsOf', () => {
 });
 
 describe('Avatar', () => {
-    it('renders initials at the requested size', () => {
-        render(<Avatar name="Maya Chen" size={32} />);
-        const el = screen.getByText('MC');
+    const avatarOf = (container: HTMLElement) =>
+        container.querySelector<HTMLElement>('[data-initials]')!;
+
+    it('draws initials at the requested size', () => {
+        const { container } = render(<Avatar name="Maya Chen" size={32} />);
+        const el = avatarOf(container);
+        expect(el).toHaveAttribute('data-initials', 'MC');
         expect(el).toHaveStyle({ width: '32px', height: '32px' });
     });
 
+    it('puts no text in the page, so it never changes a control\'s visible name', () => {
+        const { container } = render(<Avatar name="Maya Chen" />);
+        expect(container.textContent).toBe('');
+        expect(screen.queryByText('MC')).toBeNull();
+    });
+
     it('uses the accent tone when selected', () => {
-        render(<Avatar name="Maya Chen" variant="accent" />);
-        expect(screen.getByText('MC')).toHaveClass('bg-sw-accent-soft');
+        const { container } = render(<Avatar name="Maya Chen" variant="accent" />);
+        expect(avatarOf(container)).toHaveClass('bg-sw-accent-soft');
     });
 });

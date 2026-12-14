@@ -355,7 +355,6 @@ const GroupPage: React.FC = () => {
                             type="button"
                             key={`m-${member.id}`}
                             onClick={() => setOpenPerson({ kind: 'member', member })}
-                            aria-label={`Manage ${member.full_name}`}
                             className="flex items-center gap-[7px] pl-[5px] pr-[11px] py-[5px] rounded-full bg-sw-surface shadow-[0_0_0_1px_var(--sw-line)] text-[12.5px] hover:bg-sw-raise focus-visible:outline-2 focus-visible:outline-sw-accent focus-visible:outline-offset-2"
                         >
                             <Avatar
@@ -363,6 +362,11 @@ const GroupPage: React.FC = () => {
                                 size={22}
                                 variant={isMe ? 'accent' : 'neutral'}
                             />
+                            {/*
+                              * Named by the chip's own text plus a hidden verb,
+                              * not an aria-label that drops "You" or "· guest".
+                              */}
+                            <span className="sr-only">Manage </span>
                             {isMe ? 'You' : member.full_name}
                             {member.managed_by_name && (
                                 <span className="text-sw-dim">
@@ -377,10 +381,10 @@ const GroupPage: React.FC = () => {
                         type="button"
                         key={`g-${guest.id}`}
                         onClick={() => setOpenPerson({ kind: 'guest', guest })}
-                        aria-label={`Manage ${guest.name}`}
                         className="flex items-center gap-[7px] pl-[5px] pr-[11px] py-[5px] rounded-full bg-sw-surface shadow-[0_0_0_1px_var(--sw-line)] text-[12.5px] text-sw-muted hover:bg-sw-raise focus-visible:outline-2 focus-visible:outline-sw-accent focus-visible:outline-offset-2"
                     >
                         <Avatar name={guest.name} size={22} />
+                        <span className="sr-only">Manage </span>
                         {guest.name} · guest
                         {guest.managed_by_name && (
                             <span className="text-sw-dim">

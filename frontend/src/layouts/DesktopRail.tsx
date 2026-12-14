@@ -146,7 +146,6 @@ const DesktopRail: React.FC<DesktopRailProps> = ({
                     <button
                         type="button"
                         onClick={onOpenProfile}
-                        aria-label="Your account"
                         className="flex items-center gap-[9px] min-w-0 flex-1 text-left rounded hover:text-sw-text focus-visible:outline-2 focus-visible:outline-sw-accent focus-visible:outline-offset-2"
                     >
                         <span className="relative flex-none">
@@ -164,7 +163,12 @@ const DesktopRail: React.FC<DesktopRailProps> = ({
                                 className="absolute -top-0.5 -right-0.5"
                             />
                         </span>
+                        {/*
+                          * Named by what it shows, so a voice-control user can
+                          * say the name they see; the rest is for screen readers.
+                          */}
                         <span className="text-[13px] truncate">{user?.full_name}</span>
+                        <span className="sr-only">, your account</span>
                     </button>
                     <div className="ml-auto flex gap-0.5 text-sw-dim flex-none">
                         <button
