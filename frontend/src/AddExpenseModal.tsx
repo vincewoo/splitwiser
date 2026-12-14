@@ -43,6 +43,7 @@ import { formatDateForInput } from './utils/formatters';
 import { formatCurrencyDisplay } from './utils/currencyHelpers';
 import { offlineExpensesApi, offlineGroupsApi } from './services/offlineApi';
 import { useSync } from './contexts/SyncContext';
+import { useModalDialog } from './hooks/useModalDialog';
 
 interface AddExpenseModalProps {
     isOpen: boolean;
@@ -360,6 +361,8 @@ const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
             onClose();
         }
     };
+
+    const dialogRef = useModalDialog<HTMLDivElement>(onClose);
 
     if (!isOpen) return null;
 
@@ -842,6 +845,7 @@ const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                 />
             )}
             <div
+                ref={dialogRef}
                 role="dialog"
                 aria-modal="true"
                 aria-label={title}

@@ -84,6 +84,7 @@ Splitwiser is a Splitwise clone for expense splitting among friends and groups. 
 - `frontend/src/components/OffPlanPaymentSheet.tsx` - recording a payment the plan never suggested: any two people in a group, guests included, with a group picker on `/settle`
 - `frontend/src/components/PaymentAmountField.tsx` - the labelled amount input with the currency pinned beside it, shared by both sheets
 - `frontend/src/hooks/useBalanceSheetExport.ts` - Downloads the balance sheet CSV; owns the blob URL lifecycle and refuses while offline, since the sheet is server-computed and a cached one would be stale
+- `frontend/src/hooks/useModalDialog.ts` - The keyboard contract every `aria-modal` dialog makes: focus moves in on open, Tab stays inside, Escape closes, focus returns to the opener. Stack-aware, so one Escape closes only the topmost dialog; an inner control that uses Escape itself calls `preventDefault()`. `components/ui/Sheet` uses it, and a new hand-rolled dialog should too (and get a row in `e2e/dialogs.spec.ts`)
 - `frontend/src/hooks/useOpenExpense.ts` - Opens the expense detail modal from a feed row or a person's page, loading group context in the background
 - `frontend/src/components/OpenExpenseModal.tsx` - The modal `useOpenExpense` opens; a page renders it once in every layout it returns
 - `frontend/src/components/PullToRefresh.tsx` - Pull down from the top of any mobile screen to refresh; wraps the shell's routed content once, finds the scroller under the finger, and runs `refreshAll()`. Gesture arithmetic in `utils/pullToRefresh.ts`

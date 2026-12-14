@@ -59,7 +59,7 @@ listening on those ports are reused, which makes repeated runs faster.
 | `settle.spec.ts` | Pay the suggested amount, pay part of it, see who owes you |
 | `tabs.spec.ts` | Scan, open a tab, a guest claims on their own phone, close |
 | `screens.spec.ts` | Every route, with lived-in data, through `usable()` |
-| `dialogs.spec.ts` | Each dialog: focus moves in, Tab stays in, Escape closes (desktop) |
+| `dialogs.spec.ts` | Each dialog: focus moves in, Tab stays in, Escape closes, focus returns on close (desktop) |
 
 `support/api.ts` seeds state through the API. A test builds what it needs
 there, and clicks only through the journey it is about.

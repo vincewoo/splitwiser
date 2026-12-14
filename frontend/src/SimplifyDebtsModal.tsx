@@ -12,6 +12,7 @@ import { buildVenmoLinks, venmoUnavailableNote } from './utils/venmo';
 import { paymentKey } from './utils/settlement';
 import type { OffPlanPayment, PaymentPerson } from './components/OffPlanPaymentSheet';
 import type { SettlementParticipant, SimplifiedTransaction } from './utils/settlement';
+import { useModalDialog } from './hooks/useModalDialog';
 
 interface SimplifyDebtsModalProps {
   isOpen: boolean;
@@ -304,6 +305,8 @@ const SimplifyDebtsModal: React.FC<SimplifyDebtsModalProps> = ({
     }
   };
 
+  const dialogRef = useModalDialog<HTMLDivElement>(onClose);
+
   if (!isOpen) return null;
 
   return (
@@ -312,6 +315,7 @@ const SimplifyDebtsModal: React.FC<SimplifyDebtsModalProps> = ({
       onClick={handleBackdropClick}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="Simplified debts"

@@ -152,3 +152,28 @@ export async function expectEscapeCloses(page: Page, dialog: Locator) {
     await page.keyboard.press('Escape');
     await expect(dialog, 'Escape should close the dialog').toBeHidden();
 }
+
+/**
+ * Closing a dialog hands focus back to the page — normally the control that
+ * opened it — rather than dropping it on <body>, which sends a keyboard user
+ * back to the top of the document.
+ */
+export async function expectFocusReturns(page: Page, dialog: Locator) {
+    await expect(dialog).toBeVisible();
+    // Let the dialog finish opening (and take focus) before closing it.
+    await expect
+        .poll(() => dialog.evaluate(el => el.contains(document.activeElement)))
+        .toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect
+        .poll(
+            () =>
+                page.evaluate(() => {
+                    const active = document.activeElement;
+                    return !!active && active !== document.body && !active.closest('[aria-modal="true"]');
+                }),
+            { message: 'focus should return to the page, not be dropped on <body>' },
+        )
+        .toBe(true);
+}

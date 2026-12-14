@@ -16,6 +16,7 @@ import { useSync } from './contexts/SyncContext';
 import { compressImage } from './utils/imageCompression';
 import { Button } from './components/ui';
 import { useStagedReveal } from './hooks/useStagedReveal';
+import { useModalDialog } from './hooks/useModalDialog';
 import { reconcileReceipt } from './utils/receiptReconciliation';
 
 // Synthesize a filename for a clipboard blob that usually has none.
@@ -94,6 +95,7 @@ type Phase = 'capture' | 'reading' | 'review';
 const formatCents = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
 const ReceiptScanner: React.FC<ReceiptScannerProps> = ({ onItemsDetected, onClose }) => {
+    const dialogRef = useModalDialog<HTMLDivElement>(onClose);
     const { isOnline } = useSync();
     const [phase, setPhase] = useState<Phase>('capture');
     const [image, setImage] = useState<File | null>(null);
@@ -371,6 +373,7 @@ const ReceiptScanner: React.FC<ReceiptScannerProps> = ({ onItemsDetected, onClos
     return (
         <div className="fixed inset-0 z-50 bg-black/55 flex items-end sm:items-center justify-center font-sans">
             <div
+                ref={dialogRef}
                 role="dialog"
                 aria-modal="true"
                 aria-label="Scan a receipt"
@@ -683,7 +686,11 @@ const ReceiptScanner: React.FC<ReceiptScannerProps> = ({ onItemsDetected, onClos
                                             autoFocus
                                             onKeyDown={e => {
                                                 if (e.key === 'Enter') saveEdit();
-                                                if (e.key === 'Escape') cancelEdit();
+                                                if (e.key === 'Escape') {
+                                                    // Cancels the edit, not the scan.
+                                                    e.preventDefault();
+                                                    cancelEdit();
+                                                }
                                             }}
                                         />
                                         <div className="flex items-center gap-2">
@@ -699,7 +706,10 @@ const ReceiptScanner: React.FC<ReceiptScannerProps> = ({ onItemsDetected, onClos
                                                     className="sw-num w-full bg-transparent text-sw-text text-sm focus:outline-none"
                                                     onKeyDown={e => {
                                                         if (e.key === 'Enter') saveEdit();
-                                                        if (e.key === 'Escape') cancelEdit();
+                                                        if (e.key === 'Escape') {
+                                                            e.preventDefault();
+                                                            cancelEdit();
+                                                        }
                                                     }}
                                                 />
                                             </div>

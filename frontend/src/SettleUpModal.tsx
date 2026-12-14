@@ -8,6 +8,7 @@ import VenmoButton from './components/VenmoButton';
 import { buildVenmoLinks, venmoUnavailableNote } from './utils/venmo';
 import type { Friend } from './types/friend';
 import { getAllCurrencyCodes } from './utils/currencyHelpers';
+import { useModalDialog } from './hooks/useModalDialog';
 
 interface SettleUpModalProps {
     isOpen: boolean;
@@ -52,6 +53,8 @@ const SettleUpModal: React.FC<SettleUpModalProps> = ({
             setCurrency('USD');
         }
     }, [isOpen, preselectedFriendId, friends]);
+
+    const dialogRef = useModalDialog<HTMLDivElement>(onClose);
 
     if (!isOpen) return null;
 
@@ -150,6 +153,7 @@ const SettleUpModal: React.FC<SettleUpModalProps> = ({
             }}
         >
             <div
+                ref={dialogRef}
                 role="dialog"
                 aria-modal="true"
                 aria-label="Settle up"

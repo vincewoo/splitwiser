@@ -57,6 +57,7 @@ import { offlineExpensesApi } from './services/offlineApi';
 import { useSync } from './contexts/SyncContext';
 import { Button, Card, Money, Notice, TagPill } from './components/ui';
 import { CONTROL_CLASS, CONTROL_CLASS_UNSIZED } from './components/ui/controlClass';
+import { useModalDialog } from './hooks/useModalDialog';
 
 /** The label above each field in the edit form. */
 const LABEL_CLASS = 'block text-[12.5px] text-sw-muted mb-1.5';
@@ -667,6 +668,9 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
         }
     };
 
+    const dialogRef = useModalDialog<HTMLDivElement>(handleClose);
+    const exchangeRateRef = useModalDialog<HTMLDivElement>(() => setShowExchangeRateInfo(false));
+
     if (!isOpen) return null;
 
     // All group members can edit/delete expenses (not just the creator)
@@ -718,6 +722,7 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
                 />
             )}
             <div
+                ref={dialogRef}
                 role="dialog"
                 aria-modal="true"
                 aria-label={title}
@@ -1496,6 +1501,7 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
                     onClick={() => setShowExchangeRateInfo(false)}
                 >
                     <div
+                        ref={exchangeRateRef}
                         role="dialog"
                         aria-modal="true"
                         aria-label="Exchange rate"

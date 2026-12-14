@@ -47,6 +47,24 @@ def main() -> None:
 
     import requests
     import uvicorn
+    from sqlalchemy import create_engine
+    from sqlalchemy.pool import NullPool
+
+    import database
+
+    # No connection pool. The default one holds 15 connections, and sync
+    # endpoints share a 40-thread pool: when a burst of page loads from several
+    # browser workers has every thread waiting for a connection, the requests
+    # holding the connections cannot get a thread to finish on, and the server
+    # stalls for the 30s pool timeout. A connection per session on a local
+    # SQLite file costs next to nothing. Swapped before main imports `engine`.
+    database.engine.dispose()
+    database.engine = create_engine(
+        database.SQLALCHEMY_DATABASE_URL,
+        connect_args={"check_same_thread": False},
+        poolclass=NullPool,
+    )
+    database.SessionLocal.configure(bind=database.engine)
 
     import routers.ocr
     import utils.currency

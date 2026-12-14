@@ -1,6 +1,7 @@
 import React from 'react';
 import { CheckCircle, Info, WarningCircle, XCircle } from '@phosphor-icons/react';
 import { Button } from './ui';
+import { useModalDialog } from '../hooks/useModalDialog';
 
 interface AlertDialogProps {
     isOpen: boolean;
@@ -49,6 +50,8 @@ const AlertDialog: React.FC<AlertDialogProps> = ({
     confirmText = 'OK',
     cancelText = 'Cancel'
 }) => {
+    const dialogRef = useModalDialog<HTMLDivElement>(onClose);
+
     if (!isOpen) return null;
 
     const handleConfirm = () => {
@@ -72,6 +75,7 @@ const AlertDialog: React.FC<AlertDialogProps> = ({
 
             {/* Dialog */}
             <div
+                ref={dialogRef}
                 role={type === 'confirm' ? 'alertdialog' : 'dialog'}
                 aria-modal="true"
                 aria-label={title}

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Check } from '@phosphor-icons/react';
 import { Button, TagPill } from './components/ui';
 import { CONTROL_CLASS } from './components/ui/controlClass';
+import { useModalDialog } from './hooks/useModalDialog';
 
 interface Participant {
     id: number;
@@ -75,11 +76,14 @@ const ParticipantSelector: React.FC<ParticipantSelectorProps> = ({
             return a.name.localeCompare(b.name);
         });
 
+    const dialogRef = useModalDialog<HTMLDivElement>(onClose);
+
     if (!isOpen) return null;
 
     return (
         <div className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-4 font-sans">
             <div
+                ref={dialogRef}
                 role="dialog"
                 aria-modal="true"
                 aria-label="Select people"
