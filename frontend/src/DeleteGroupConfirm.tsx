@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { api } from './services/api';
 import { Button, Notice } from './components/ui';
+import { useModalDialog } from './hooks/useModalDialog';
 
 interface Group {
     id: number;
@@ -18,6 +19,10 @@ interface DeleteGroupConfirmProps {
 const DeleteGroupConfirm: React.FC<DeleteGroupConfirmProps> = ({ isOpen, onClose, group, onDeleted }) => {
     const [isDeleting, setIsDeleting] = useState(false);
     const [error, setError] = useState<string | null>(null);
+
+    const dialogRef = useModalDialog<HTMLDivElement>(() => {
+        if (!isDeleting) onClose();
+    });
 
     if (!isOpen) return null;
 
@@ -49,6 +54,7 @@ const DeleteGroupConfirm: React.FC<DeleteGroupConfirmProps> = ({ isOpen, onClose
             }}
         >
             <div
+                ref={dialogRef}
                 role="alertdialog"
                 aria-modal="true"
                 aria-label="Delete group"

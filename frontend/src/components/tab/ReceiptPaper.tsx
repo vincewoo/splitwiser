@@ -30,14 +30,14 @@ const Line: React.FC<{
 }> = ({ label, value, tone = 'normal', state = 'plain' }) => {
     const toneClass =
         tone === 'quiet'
-            ? 'text-[#595d6c]'
+            ? 'text-[#4d505d]'
             : tone === 'strong'
               ? 'font-bold'
               : '';
 
     const stateClass =
         state === 'highlight'
-            ? 'bg-[rgba(121,108,191,0.24)] shadow-[0_0_0_1.5px_#796cbf] -mx-[5px] px-[5px] rounded-[3px]'
+            ? 'bg-[rgba(121,108,191,0.24)] shadow-[0_0_0_1.5px_#5e4eb2] -mx-[5px] px-[5px] rounded-[3px]'
             : state === 'unclaimed'
               ? 'bg-[rgba(121,108,191,0.1)] -mx-[5px] px-[5px] rounded-[3px]'
               : '';
@@ -80,7 +80,7 @@ const ReceiptPaper: React.FC<ReceiptPaperProps> = ({
             <div className="text-center text-[13px] tracking-[0.16em] uppercase truncate">
                 {title}
             </div>
-            <div className="text-center text-[#75798c] text-[10px] mb-3">
+            <div className="text-center text-[#606373] text-[10px] mb-3">
                 {items.length} {items.length === 1 ? 'line' : 'lines'}
             </div>
 

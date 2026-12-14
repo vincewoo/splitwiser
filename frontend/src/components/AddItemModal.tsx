@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X } from '@phosphor-icons/react';
 import { Button, Field, Notice } from './ui';
 import { CONTROL_CLASS } from './ui/controlClass';
+import { useModalDialog } from '../hooks/useModalDialog';
 
 interface AddItemModalProps {
     isOpen: boolean;
@@ -41,6 +42,8 @@ const AddItemModal: React.FC<AddItemModalProps> = ({ isOpen, onClose, onAdd }) =
         onClose();
     };
 
+    const dialogRef = useModalDialog<HTMLDivElement>(onClose);
+
     if (!isOpen) return null;
 
     return (
@@ -50,6 +53,7 @@ const AddItemModal: React.FC<AddItemModalProps> = ({ isOpen, onClose, onAdd }) =
 
             {/* Modal */}
             <div
+                ref={dialogRef}
                 role="dialog"
                 aria-modal="true"
                 aria-label="Add item"

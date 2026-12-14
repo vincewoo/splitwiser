@@ -35,6 +35,7 @@ import {
     assembleSplitsPayload,
     amountToCents,
     centsToDisplayAmount,
+    totalAmountError,
 } from './utils/expenseTransformations';
 import { reconcileReceipt, reconciliationWarning } from './utils/receiptReconciliation';
 import type { EntryKind } from './utils/expenseKind';
@@ -42,6 +43,7 @@ import { formatDateForInput } from './utils/formatters';
 import { formatCurrencyDisplay } from './utils/currencyHelpers';
 import { offlineExpensesApi, offlineGroupsApi } from './services/offlineApi';
 import { useSync } from './contexts/SyncContext';
+import { useModalDialog } from './hooks/useModalDialog';
 
 interface AddExpenseModalProps {
     isOpen: boolean;
@@ -360,6 +362,8 @@ const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
         }
     };
 
+    const dialogRef = useModalDialog<HTMLDivElement>(onClose);
+
     if (!isOpen) return null;
 
     const getAllParticipants = (): Participant[] => {
@@ -416,6 +420,26 @@ const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
      * summed figure in the same tap that accepts it.
      */
     const submitExpense = async (totalAmountCents: number, splits: SplitResult[]) => {
+        // The last stop before every save path (plain, itemized, and the
+        // adopt-the-sum confirm), so none of them can store a $0.00 entry.
+        const savedTotal = splitType === 'ITEMIZED'
+            ? assembleItemizedPayload(
+                itemizedExpense.itemizedItems,
+                itemizedExpense.taxAmount,
+                itemizedExpense.tipAmount,
+            ).totalCents
+            : totalAmountCents;
+        const amountError = totalAmountError(splitType, savedTotal);
+        if (amountError) {
+            setAlertDialog({
+                isOpen: true,
+                title: 'No amount',
+                message: amountError,
+                type: 'error'
+            });
+            return;
+        }
+
         // is_settlement mirrors kind for servers that predate the enum.
         const payloadKind = isIncome ? 'income' : isSettlement ? 'settlement' : 'expense';
 
@@ -821,6 +845,7 @@ const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                 />
             )}
             <div
+                ref={dialogRef}
                 role="dialog"
                 aria-modal="true"
                 aria-label={title}

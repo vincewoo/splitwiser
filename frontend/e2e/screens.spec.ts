@@ -15,7 +15,8 @@ import {
     openTab,
     type SeededUser,
 } from './support/api';
-import { expect, knownIssue, test } from './support/fixtures';
+import { openExpenseDetails } from './support/app';
+import { expect, test } from './support/fixtures';
 
 interface World {
     me: SeededUser;
@@ -84,6 +85,19 @@ test.describe('Every screen is usable', () => {
         });
     }
 
+    // The same screens in dark mode, which has its own palette to keep legible.
+    // With no saved choice the app follows the system setting.
+    for (const [name, path] of signedInScreens) {
+        test(`${name} (dark)`, async ({ page, signIn, usable }) => {
+            await page.emulateMedia({ colorScheme: 'dark' });
+            const world = await livedInAccount();
+            await signIn(world.me, path(world));
+            await settled(page);
+            await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+            await usable();
+        });
+    }
+
     for (const [name, path] of publicScreens) {
         test(`${name} (signed out)`, async ({ page, usable }) => {
             const world = await livedInAccount();
@@ -94,29 +108,47 @@ test.describe('Every screen is usable', () => {
         });
     }
 
-    test('expense details read as words, not codes @known-issue', async ({ page, signIn, usable }) => {
+    test('expense details read as words, not codes', async ({ page, signIn, usable }) => {
         const world = await livedInAccount();
-        await signIn(world.me, `/groups/${world.groupId}`);
-        await page.getByRole('button', { name: /Cabin/ }).first().click();
-        const details = page.getByRole('dialog', { name: 'Expense details' });
-        // On desktop the row opens a side pane; its Edit opens the dialog.
-        if (!(await details.isVisible())) await page.getByRole('button', { name: 'Edit', exact: true }).click();
-        await expect(details).toBeVisible();
-        knownIssue('The details dialog shows "Split type EQUAL"; the desktop pane already says "Split equally"');
+        await signIn(world.me, '/');
+        await openExpenseDetails(page, 'Cabin');
+        await expect(page.getByRole('dialog', { name: 'Expense details' }).getByText('Equally')).toBeVisible();
         await usable();
     });
 
-    test('screens have a main heading and a main landmark @known-issue', async ({ page, signIn }) => {
-        knownIssue('Signed-in screens have no <h1> and no <main>, so screen-reader users cannot jump to the content');
-        const world = await livedInAccount();
-        await signIn(world.me, '/');
+    /**
+     * Exactly one <h1> and one <main> per screen, once it has rendered, so a
+     * screen-reader user can jump straight to the content and hear what it is.
+     */
+    async function landmarksMissing(page: Page, screens: typeof signedInScreens, world: World) {
         const missing: string[] = [];
-        for (const [name, path] of signedInScreens) {
+        for (const [name, path] of screens) {
             await page.goto(path(world));
             await settled(page);
-            if (await page.getByRole('heading', { level: 1 }).count() === 0) missing.push(`${name}: no h1`);
-            if (await page.getByRole('main').count() === 0) missing.push(`${name}: no main landmark`);
+            for (const [what, locator] of [
+                ['h1', page.getByRole('heading', { level: 1 })],
+                ['main landmark', page.getByRole('main')],
+            ] as const) {
+                try {
+                    await expect(locator).toHaveCount(1, { timeout: 4000 });
+                } catch {
+                    missing.push(`${name}: ${await locator.count()} × ${what}`);
+                }
+            }
         }
-        expect(missing).toEqual([]);
+        return missing;
+    }
+
+    test('signed-in screens have a main heading and a main landmark', async ({ page, signIn }) => {
+        test.setTimeout(120_000);
+        const world = await livedInAccount();
+        await signIn(world.me, '/');
+        expect(await landmarksMissing(page, signedInScreens, world)).toEqual([]);
+    });
+
+    test('signed-out screens have a main heading and a main landmark', async ({ page }) => {
+        test.setTimeout(90_000);
+        const world = await livedInAccount();
+        expect(await landmarksMissing(page, publicScreens, world)).toEqual([]);
     });
 });

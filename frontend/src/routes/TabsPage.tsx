@@ -1,5 +1,8 @@
 import React from 'react';
+import { Scan } from '@phosphor-icons/react';
 import PageHeader from './PageHeader';
+import { Button } from '../components/ui';
+import { useShellActions } from '../layouts/shellActions';
 import TabList from '../components/tab/TabList';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useTabs } from '../hooks/useTabs';
@@ -16,6 +19,9 @@ import type { Tab } from '../types/tab';
 const TabsPage: React.FC = () => {
     usePageTitle('Tabs');
     const { openTabs, closedTabs, loaded, failed } = useTabs();
+    // The one way in on desktop, which has no + menu; on a phone it sits
+    // beside the + menu's "Split a bill at the table".
+    const { openSplitBill } = useShellActions();
 
     const section = (title: string, tabs: Tab[]) =>
         tabs.length > 0 && (
@@ -31,7 +37,16 @@ const TabsPage: React.FC = () => {
 
     return (
         <>
-            <PageHeader title="Tabs" caption="Bills you split with a link" mobileInset />
+            <PageHeader
+                title="Tabs"
+                caption="Bills you split with a link"
+                mobileInset
+                actions={
+                    <Button variant="primary" icon={<Scan size={15} />} onClick={openSplitBill}>
+                        Split a bill
+                    </Button>
+                }
+            />
 
             <div className="flex-1 overflow-auto px-4 lg:px-[22px] pb-4">
                 {!loaded ? (

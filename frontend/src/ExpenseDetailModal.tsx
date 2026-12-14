@@ -44,18 +44,20 @@ import {
     assembleSplitsPayload,
     amountToCents,
     centsToDisplayAmount,
+    totalAmountError,
     assignmentIsParticipant,
 } from './utils/expenseTransformations';
 import type { Friend } from './types/friend';
 import { expenseKind, isIncome } from './utils/expenseKind';
 import type { ExpenseKind } from './utils/expenseKind';
-import { formatMoney, formatDate, formatItemPercent } from './utils/formatters';
+import { formatMoney, formatDate, formatItemPercent, splitMethodLabel } from './utils/formatters';
 import { CURRENCIES } from './utils/currencyHelpers';
 import { expensesApi } from './services/api';
 import { offlineExpensesApi } from './services/offlineApi';
 import { useSync } from './contexts/SyncContext';
 import { Button, Card, Money, Notice, TagPill } from './components/ui';
 import { CONTROL_CLASS, CONTROL_CLASS_UNSIZED } from './components/ui/controlClass';
+import { useModalDialog } from './hooks/useModalDialog';
 
 /** The label above each field in the edit form. */
 const LABEL_CLASS = 'block text-[12.5px] text-sw-muted mb-1.5';
@@ -90,7 +92,17 @@ interface ExpenseDetailModalProps {
     shareLinkId?: string;
     readOnly?: boolean;
     groupDefaultCurrency?: string;
+    /**
+     * What the dialog opens on: the details (default), the edit form, or the
+     * delete confirmation. A caller whose button says "Edit" or "Delete"
+     * passes the matching mode, so one press does what it says. Opened
+     * straight into a mode, Cancel closes the dialog rather than dropping to
+     * a details view the caller never asked for.
+     */
+    initialMode?: ExpenseDetailMode;
 }
+
+export type ExpenseDetailMode = 'view' | 'edit' | 'delete';
 
 const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
     isOpen,
@@ -104,7 +116,8 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
     currentUserId,
     shareLinkId,
     readOnly = false,
-    groupDefaultCurrency
+    groupDefaultCurrency,
+    initialMode = 'view',
 }) => {
     const { isOnline: _isOnline } = useSync();
     const navigate = useNavigate();
@@ -210,6 +223,16 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
             fetchExpense();
         }
     }, [isOpen, expenseId]);
+
+    // Each opening starts on the mode asked for. Read-only viewers only ever
+    // see the details, whatever the caller passed.
+    const openedInto: ExpenseDetailMode = readOnly ? 'view' : initialMode;
+    useEffect(() => {
+        if (isOpen) {
+            setIsEditing(openedInto === 'edit');
+            setShowDeleteConfirm(openedInto === 'delete');
+        }
+    }, [isOpen, expenseId, openedInto]);
 
     useEffect(() => {
         if (expense) {
@@ -496,6 +519,26 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
      * summed figure in the same tap that accepts it.
      */
     const submitUpdate = async (totalAmountCents: number, splits: SplitResult[]) => {
+        // The last stop before every save path (plain, itemized, and the
+        // adopt-the-sum confirm), so none of them can store a $0.00 entry.
+        const savedTotal = splitType === 'ITEMIZED'
+            ? assembleItemizedPayload(
+                itemizedExpense.itemizedItems,
+                itemizedExpense.taxAmount,
+                itemizedExpense.tipAmount,
+            ).totalCents
+            : totalAmountCents;
+        const amountError = totalAmountError(splitType, savedTotal);
+        if (amountError) {
+            setAlertDialog({
+                isOpen: true,
+                title: 'No amount',
+                message: amountError,
+                type: 'error'
+            });
+            return;
+        }
+
         const payload: ExpensePayload = {
             description,
             amount: totalAmountCents,
@@ -625,6 +668,9 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
         }
     };
 
+    const dialogRef = useModalDialog<HTMLDivElement>(handleClose);
+    const exchangeRateRef = useModalDialog<HTMLDivElement>(() => setShowExchangeRateInfo(false));
+
     if (!isOpen) return null;
 
     // All group members can edit/delete expenses (not just the creator)
@@ -676,12 +722,16 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
                 />
             )}
             <div
+                ref={dialogRef}
                 role="dialog"
                 aria-modal="true"
                 aria-label={title}
                 className="bg-sw-surface text-sw-text w-full md:w-[448px] max-h-[90vh] rounded-t-sw-sheet md:rounded-sw-card-lg shadow-[0_0_0_1px_var(--sw-line)] overflow-y-auto flex flex-col"
             >
-                {isLoading ? (
+                {/* The last expense opened stays in state until the next one
+                    loads; showing it, worse in an edit form, would put the
+                    wrong figures under the right title. */}
+                {isLoading || (expense && expense.id !== expenseId) ? (
                     <div className="text-center py-8 text-[12.5px] text-sw-dim">Loading…</div>
                 ) : error ? (
                     <div className="text-center py-8 px-5">
@@ -729,7 +779,10 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
                                     </Button>
                                     <Button
                                         variant="secondary"
-                                        onClick={() => setShowDeleteConfirm(false)}
+                                        onClick={() => {
+                                            if (openedInto === 'delete') handleClose();
+                                            else setShowDeleteConfirm(false);
+                                        }}
                                         className="min-h-[44px]"
                                     >
                                         Cancel
@@ -1076,6 +1129,10 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
                                     <Button
                                         variant="ghost"
                                         onClick={() => {
+                                            if (openedInto === 'edit') {
+                                                handleClose();
+                                                return;
+                                            }
                                             setIsEditing(false);
                                             if (expense) populateFormFromExpense(expense);
                                         }}
@@ -1128,8 +1185,8 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
                                             <span className="text-sw-text">{getPayerName()}</span>
                                         </div>
                                         <div className="flex justify-between items-center gap-3 text-[12.5px]">
-                                            <span className="text-sw-muted">Split type</span>
-                                            <TagPill tone="neutral">{expense.split_type}</TagPill>
+                                            <span className="text-sw-muted">{income ? 'Shared' : 'Split'}</span>
+                                            <TagPill tone="neutral">{splitMethodLabel(expense.split_type)}</TagPill>
                                         </div>
                                         {groupDefaultCurrency && expense.currency !== groupDefaultCurrency && expense.exchange_rate && (
                                             <div className="flex justify-between gap-3 text-[12.5px]">
@@ -1444,6 +1501,7 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
                     onClick={() => setShowExchangeRateInfo(false)}
                 >
                     <div
+                        ref={exchangeRateRef}
                         role="dialog"
                         aria-modal="true"
                         aria-label="Exchange rate"

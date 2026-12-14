@@ -184,20 +184,20 @@ const TabPassPage: React.FC = () => {
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-sw-bg text-sw-text font-sans flex items-center justify-center">
+            <main className="min-h-screen bg-sw-bg text-sw-text font-sans flex items-center justify-center">
                 <p className="text-sm text-sw-muted">Loading…</p>
-            </div>
+            </main>
         );
     }
 
     if (!tab) {
         return (
-            <div className="min-h-screen bg-sw-bg text-sw-text font-sans flex flex-col items-center justify-center gap-3 px-8 text-center">
+            <main className="min-h-screen bg-sw-bg text-sw-text font-sans flex flex-col items-center justify-center gap-3 px-8 text-center">
                 <p className="text-sm text-sw-muted">{error ?? 'Tab not found'}</p>
                 <Button variant="secondary" onClick={() => navigate('/activity')}>
                     Back
                 </Button>
-            </div>
+            </main>
         );
     }
 
@@ -229,7 +229,7 @@ const TabPassPage: React.FC = () => {
         const bitLabel = isMe ? 'Your bit' : `${active.display_name}’s bit`;
 
         return (
-            <div className="min-h-screen bg-sw-bg text-sw-text font-sans flex flex-col">
+            <main className="min-h-screen bg-sw-bg text-sw-text font-sans flex flex-col">
                 <div className="w-full max-w-[520px] mx-auto flex-1 flex flex-col min-h-0">
                     {/*
                       * The one failure mode of this mode is ticking items onto
@@ -366,13 +366,13 @@ const TabPassPage: React.FC = () => {
                     </div>
                 </div>
                 {stopDialog}
-            </div>
+            </main>
         );
     }
 
     /* ------------------------------------------------------------- the picker */
     return (
-        <div className="min-h-screen bg-sw-bg text-sw-text font-sans flex flex-col">
+        <main className="min-h-screen bg-sw-bg text-sw-text font-sans flex flex-col">
             <div className="w-full max-w-[520px] mx-auto flex-1 flex flex-col min-h-0">
                 <div className="px-5 pt-[max(2rem,env(safe-area-inset-top))] pb-3.5 flex-none">
                     <div className="text-xs uppercase tracking-[0.08em] text-sw-dim">
@@ -545,7 +545,7 @@ const TabPassPage: React.FC = () => {
                 </div>
             </div>
             {stopDialog}
-        </div>
+        </main>
     );
 };
 

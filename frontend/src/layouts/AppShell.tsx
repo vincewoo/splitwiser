@@ -163,9 +163,10 @@ const AppShell: React.FC = () => {
     );
     const openSettleUp = useCallback(() => navigate('/settle'), [navigate]);
     const openProfile = useCallback(() => setProfileOpen(true), []);
+    const openSplitBill = useCallback(() => setTabScannerOpen(true), []);
     const shellActions = useMemo<ShellActions>(
-        () => ({ openAddExpense, openAddIncome, openSettleUp, openProfile }),
-        [openAddExpense, openAddIncome, openSettleUp, openProfile]
+        () => ({ openAddExpense, openAddIncome, openSettleUp, openSplitBill, openProfile }),
+        [openAddExpense, openAddIncome, openSettleUp, openSplitBill, openProfile]
     );
 
     const tabFlow = (
@@ -196,7 +197,14 @@ const AppShell: React.FC = () => {
 
     const content = (
         <>
-            <Outlet context={shellActions} />
+            {/*
+              * The routed screen is the page's main content; the rail, tab bar
+              * and the dialogs below sit outside it, so "skip to main" lands
+              * on the screen itself.
+              */}
+            <main className="flex-1 min-h-0 flex flex-col overflow-hidden">
+                <Outlet context={shellActions} />
+            </main>
             {tabFlow}
 
             <ProfileSheet open={profileOpen} onClose={() => setProfileOpen(false)} />
@@ -258,7 +266,7 @@ const AppShell: React.FC = () => {
                 onClose={() => setFabOpen(false)}
                 onAddExpense={openAddExpense}
                 onAddIncome={openAddIncome}
-                onSplitBill={() => setTabScannerOpen(true)}
+                onSplitBill={openSplitBill}
                 onSettleUp={openSettleUp}
                 resumeTargets={resumeTargets}
             />

@@ -1,11 +1,15 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import TabsPage from '../TabsPage';
 
 const getAll = vi.fn();
 vi.mock('../../services/api', () => ({
     tabsApi: { getAll: (...args: unknown[]) => getAll(...args) },
+}));
+const openSplitBill = vi.fn();
+vi.mock('../../layouts/shellActions', () => ({
+    useShellActions: () => ({ openSplitBill }),
 }));
 vi.mock('../../contexts/AppDataContext', () => ({
     useAppData: () => ({ refreshGeneration: 0 }),
@@ -58,5 +62,12 @@ describe('TabsPage', () => {
         renderPage();
 
         expect(await screen.findByText(/No tabs yet/)).toBeInTheDocument();
+    });
+
+    it('starts a tab from the header, which desktop has no + menu for', async () => {
+        getAll.mockResolvedValue([]);
+        renderPage();
+        fireEvent.click(screen.getByRole('button', { name: 'Split a bill' }));
+        expect(openSplitBill).toHaveBeenCalledTimes(1);
     });
 });

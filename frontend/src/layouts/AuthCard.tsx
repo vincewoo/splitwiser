@@ -39,7 +39,7 @@ const AuthCard: React.FC<AuthCardProps> = ({
     centered = false,
     children,
 }) => (
-    <div className="min-h-screen flex items-center justify-center bg-sw-bg text-sw-text font-sans p-4">
+    <main className="min-h-screen flex items-center justify-center bg-sw-bg text-sw-text font-sans p-4">
         <div className="max-w-md w-full p-8 bg-sw-surface rounded-sw-card-lg shadow-[0_0_0_1px_var(--sw-line)]">
             <div className={centered ? 'text-center' : ''}>
                 {mark && (
@@ -56,7 +56,7 @@ const AuthCard: React.FC<AuthCardProps> = ({
             </div>
             {children}
         </div>
-    </div>
+    </main>
 );
 
 /**

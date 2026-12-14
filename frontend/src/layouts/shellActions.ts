@@ -12,6 +12,8 @@ export interface ShellActions {
     /** The add-expense modal pre-toggled to "Money received". */
     openAddIncome: () => void;
     openSettleUp: () => void;
+    /** Scan a receipt and open a tab: the phone + menu's "Split a bill at the table". */
+    openSplitBill: () => void;
     /** Account, help, theme and sign-out. */
     openProfile: () => void;
 }

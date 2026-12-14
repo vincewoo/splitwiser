@@ -26,7 +26,7 @@ import GroupPersonSheet from '../components/group/GroupPersonSheet';
 import type { GroupPerson } from '../components/group/GroupPersonSheet';
 import SummarySection from '../components/summary/SummarySection';
 import AddExpenseModal from '../AddExpenseModal';
-import ExpenseDetailModal from '../ExpenseDetailModal';
+import ExpenseDetailModal, { type ExpenseDetailMode } from '../ExpenseDetailModal';
 import EditGroupModal from '../EditGroupModal';
 import DeleteGroupConfirm from '../DeleteGroupConfirm';
 import AddMemberModal from '../AddMemberModal';
@@ -89,6 +89,8 @@ const GroupPage: React.FC = () => {
     const [mobileTab, setMobileTab] = useState<MobileTab>('expenses');
     const [selectedId, setSelectedId] = useState<number | null>(null);
     const [editingExpenseId, setEditingExpenseId] = useState<number | null>(null);
+    /** Which mode the details dialog opens on; the desktop pane's buttons pick one. */
+    const [expenseDialogMode, setExpenseDialogMode] = useState<ExpenseDetailMode>('view');
     const [addExpenseOpen, setAddExpenseOpen] = useState(false);
     const [editGroupOpen, setEditGroupOpen] = useState(false);
     const [deleteGroupOpen, setDeleteGroupOpen] = useState(false);
@@ -185,8 +187,15 @@ const GroupPage: React.FC = () => {
             // Desktop shows it in the pane beside the list.
             setSelectedId(expense.id);
         } else {
+            setExpenseDialogMode('view');
             setEditingExpenseId(expense.id);
         }
+    };
+
+    /** Open the details dialog straight into editing or deleting. */
+    const openExpenseDialog = (expenseId: number, mode: ExpenseDetailMode) => {
+        setExpenseDialogMode(mode);
+        setEditingExpenseId(expenseId);
     };
 
     if (loading && !group) {
@@ -226,6 +235,7 @@ const GroupPage: React.FC = () => {
                 isOpen={editingExpenseId !== null}
                 expenseId={editingExpenseId}
                 onClose={() => setEditingExpenseId(null)}
+                initialMode={expenseDialogMode}
                 onExpenseUpdated={refreshAll}
                 onExpenseDeleted={() => {
                     setSelectedId(null);
@@ -345,7 +355,6 @@ const GroupPage: React.FC = () => {
                             type="button"
                             key={`m-${member.id}`}
                             onClick={() => setOpenPerson({ kind: 'member', member })}
-                            aria-label={`Manage ${member.full_name}`}
                             className="flex items-center gap-[7px] pl-[5px] pr-[11px] py-[5px] rounded-full bg-sw-surface shadow-[0_0_0_1px_var(--sw-line)] text-[12.5px] hover:bg-sw-raise focus-visible:outline-2 focus-visible:outline-sw-accent focus-visible:outline-offset-2"
                         >
                             <Avatar
@@ -353,6 +362,11 @@ const GroupPage: React.FC = () => {
                                 size={22}
                                 variant={isMe ? 'accent' : 'neutral'}
                             />
+                            {/*
+                              * Named by the chip's own text plus a hidden verb,
+                              * not an aria-label that drops "You" or "· guest".
+                              */}
+                            <span className="sr-only">Manage </span>
                             {isMe ? 'You' : member.full_name}
                             {member.managed_by_name && (
                                 <span className="text-sw-dim">
@@ -367,10 +381,10 @@ const GroupPage: React.FC = () => {
                         type="button"
                         key={`g-${guest.id}`}
                         onClick={() => setOpenPerson({ kind: 'guest', guest })}
-                        aria-label={`Manage ${guest.name}`}
                         className="flex items-center gap-[7px] pl-[5px] pr-[11px] py-[5px] rounded-full bg-sw-surface shadow-[0_0_0_1px_var(--sw-line)] text-[12.5px] text-sw-muted hover:bg-sw-raise focus-visible:outline-2 focus-visible:outline-sw-accent focus-visible:outline-offset-2"
                     >
                         <Avatar name={guest.name} size={22} />
+                        <span className="sr-only">Manage </span>
                         {guest.name} · guest
                         {guest.managed_by_name && (
                             <span className="text-sw-dim">
@@ -519,7 +533,7 @@ const GroupPage: React.FC = () => {
                             {group.icon || '👥'}
                         </span>
                         <div className="min-w-0">
-                            <div className="text-lg font-medium truncate">{group.name}</div>
+                            <h1 className="text-lg font-medium truncate">{group.name}</h1>
                             <div className="text-xs text-sw-dim truncate">
                                 {peopleCount} {peopleCount === 1 ? 'person' : 'people'} ·{' '}
                                 {expenses.length}{' '}
@@ -597,8 +611,8 @@ const GroupPage: React.FC = () => {
                                     expense={selected}
                                     currentUserId={user?.id}
                                     payerName={payerName}
-                                    onEdit={() => setEditingExpenseId(selected.id)}
-                                    onDelete={() => setEditingExpenseId(selected.id)}
+                                    onEdit={() => openExpenseDialog(selected.id, 'edit')}
+                                    onDelete={() => openExpenseDialog(selected.id, 'delete')}
                                 />
                             )}
                             {balancesSection}
@@ -626,7 +640,7 @@ const GroupPage: React.FC = () => {
                 </button>
                 <div className="flex items-center gap-2 min-w-0">
                     <span className="text-[19px] flex-none">{group.icon || '👥'}</span>
-                    <span className="text-[17px] font-medium truncate">{group.name}</span>
+                    <h1 className="text-[17px] font-medium truncate">{group.name}</h1>
                 </div>
                 <button
                     type="button"

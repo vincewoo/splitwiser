@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X } from '@phosphor-icons/react';
 import { Button } from '../ui';
+import { useModalDialog } from '../../hooks/useModalDialog';
 
 interface IconSelectorProps {
     selectedIcon: string | null;
@@ -74,6 +75,7 @@ const swatchClass = (selected: boolean) =>
 
 const IconSelector: React.FC<IconSelectorProps> = ({ selectedIcon, onIconSelect }) => {
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const dialogRef = useModalDialog<HTMLDivElement>(() => setIsModalOpen(false));
     const [customEmoji, setCustomEmoji] = useState('');
 
     const handleIconClick = (icon: string | null) => {
@@ -101,6 +103,7 @@ const IconSelector: React.FC<IconSelectorProps> = ({ selectedIcon, onIconSelect 
                     onClick={() => setIsModalOpen(false)}
                 >
                     <div
+                        ref={dialogRef}
                         role="dialog"
                         aria-modal="true"
                         aria-label="Select an icon"

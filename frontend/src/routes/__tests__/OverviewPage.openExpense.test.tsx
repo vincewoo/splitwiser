@@ -36,6 +36,7 @@ vi.mock('../../layouts/shellActions', () => ({
     useShellActions: () => ({
         openAddExpense: vi.fn(),
         openSettleUp: vi.fn(),
+        openSplitBill: vi.fn(),
         openProfile: vi.fn(),
     }),
 }));

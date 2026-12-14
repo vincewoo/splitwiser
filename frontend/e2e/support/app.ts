@@ -56,3 +56,16 @@ export async function saveEqualExpense(
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(dialog).toBeHidden();
 }
+
+/**
+ * Open an expense's read-only details dialog. Activity's feed opens it on
+ * every layout (a group page on desktop opens the side pane instead, whose
+ * Edit and Delete go straight to those modes).
+ */
+export async function openExpenseDetails(page: Page, description: string): Promise<Locator> {
+    await page.goto('/activity');
+    await page.getByRole('button', { name: new RegExp(description) }).first().click();
+    const details = page.getByRole('dialog', { name: 'Expense details' });
+    await expect(details).toBeVisible();
+    return details;
+}

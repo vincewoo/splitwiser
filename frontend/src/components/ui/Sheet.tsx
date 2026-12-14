@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect } from 'react';
+import { useModalDialog } from '../../hooks/useModalDialog';
 
 export interface SheetProps {
     open: boolean;
@@ -16,8 +17,8 @@ export interface SheetProps {
  * page, with a 24px top radius, a grabber, and the one place in this design
  * where a real (rather than hairline) shadow is used.
  *
- * Closes on Escape and on backdrop press, and traps initial focus so the sheet
- * is reachable by keyboard.
+ * Closes on Escape and on backdrop press, and keeps keyboard focus inside the
+ * sheet while it is open (see useModalDialog).
  */
 const Sheet: React.FC<SheetProps> = ({
     open,
@@ -27,31 +28,14 @@ const Sheet: React.FC<SheetProps> = ({
     children,
     className = '',
 }) => {
-    const panelRef = useRef<HTMLDivElement>(null);
-    const onCloseRef = useRef(onClose);
-
-    useEffect(() => {
-        onCloseRef.current = onClose;
-    }, [onClose]);
+    const panelRef = useModalDialog<HTMLDivElement>(onClose);
 
     useEffect(() => {
         if (!open) return;
-
-        const onKeyDown = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') onCloseRef.current();
-        };
-        document.addEventListener('keydown', onKeyDown);
-
-        // Move focus into the sheet so keyboard and screen-reader users land on
-        // the new content rather than being left behind on the page.
-        panelRef.current?.focus();
-
         // Stop the page behind the sheet from scrolling with it.
         const previousOverflow = document.body.style.overflow;
         document.body.style.overflow = 'hidden';
-
         return () => {
-            document.removeEventListener('keydown', onKeyDown);
             document.body.style.overflow = previousOverflow;
         };
     }, [open]);

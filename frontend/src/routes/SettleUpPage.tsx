@@ -296,7 +296,7 @@ const SettleUpPage: React.FC = () => {
                         <ArrowLeft size={21} />
                     </button>
                 )}
-                <div className="text-[17px] lg:text-[19px] font-medium">Settle up</div>
+                <h1 className="text-[17px] lg:text-[19px] font-medium">Settle up</h1>
             </div>
 
             <div className="flex-1 overflow-auto px-4 lg:px-[22px] py-4 flex flex-col gap-4 max-w-3xl">

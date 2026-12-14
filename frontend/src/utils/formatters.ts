@@ -93,3 +93,38 @@ export const getUserDisplayName = (
 ): string => {
     return userId === currentUserId ? 'You' : userName;
 };
+
+const SPLIT_LABEL: Record<string, string> = {
+    EQUAL: 'Split equally',
+    EXACT: 'Split by exact amounts',
+    PERCENTAGE: 'Split by percentage',
+    SHARES: 'Split by shares',
+    ITEMIZED: 'Split by items',
+};
+
+/** Money received is shared out, not split up — same shapes, reversed flow. */
+const SHARE_LABEL: Record<string, string> = {
+    EQUAL: 'Shared equally',
+    EXACT: 'Shared by exact amounts',
+    PERCENTAGE: 'Shared by percentage',
+    SHARES: 'Shared by shares',
+    ITEMIZED: 'Shared by items',
+};
+
+/**
+ * How an expense was divided, in words: "Split equally", "Shared by shares".
+ * The API's split_type is an enum code and never reaches the screen as-is.
+ */
+export const splitTypeLabel = (splitType: string | null | undefined, income = false): string => {
+    const labels = income ? SHARE_LABEL : SPLIT_LABEL;
+    return labels[splitType ?? 'EQUAL'] ?? (income ? 'Shared' : 'Split');
+};
+
+/**
+ * The method alone, for a row already labelled "Split" or "Shared":
+ * "Equally", "By shares".
+ */
+export const splitMethodLabel = (splitType: string | null | undefined): string => {
+    const method = splitTypeLabel(splitType).replace(/^Split\s*/, '');
+    return method ? method[0].toUpperCase() + method.slice(1) : 'Custom';
+};

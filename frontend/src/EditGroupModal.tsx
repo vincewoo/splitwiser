@@ -5,6 +5,7 @@ import { useCurrencyPreferences } from './hooks/useCurrencyPreferences';
 import { formatCurrencyDisplay } from './utils/currencyHelpers';
 import { Button, Notice } from './components/ui';
 import { CONTROL_CLASS } from './components/ui/controlClass';
+import { useModalDialog } from './hooks/useModalDialog';
 
 interface Group {
     id: number;
@@ -35,6 +36,10 @@ const EditGroupModal: React.FC<EditGroupModalProps> = ({ isOpen, onClose, group,
         setSelectedIcon(group.icon || null);
         setError(null);
     }, [group, isOpen]);
+
+    const dialogRef = useModalDialog<HTMLDivElement>(() => {
+        if (!isSubmitting) onClose();
+    });
 
     if (!isOpen) return null;
 
@@ -80,6 +85,7 @@ const EditGroupModal: React.FC<EditGroupModalProps> = ({ isOpen, onClose, group,
             onClick={handleBackdropClick}
         >
             <div
+                ref={dialogRef}
                 role="dialog"
                 aria-modal="true"
                 aria-label="Edit group"

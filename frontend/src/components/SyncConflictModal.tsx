@@ -1,6 +1,7 @@
 import React from 'react';
 import type { PendingOperation } from '../db';
 import { Button, Card } from './ui';
+import { useModalDialog } from '../hooks/useModalDialog';
 
 interface SyncConflictModalProps {
   conflict: PendingOperation;
@@ -11,6 +12,9 @@ const SyncConflictModal: React.FC<SyncConflictModalProps> = ({
   conflict,
   onResolve
 }) => {
+  // Escape is the same as pressing the backdrop: keep it local, drop the change.
+  const dialogRef = useModalDialog<HTMLDivElement>(() => onResolve('discard'));
+
   const handleBackdropClick = (e: React.MouseEvent) => {
     if (e.target === e.currentTarget) {
       onResolve('discard');
@@ -40,6 +44,7 @@ const SyncConflictModal: React.FC<SyncConflictModalProps> = ({
       onClick={handleBackdropClick}
     >
       <div
+        ref={dialogRef}
         role="alertdialog"
         aria-modal="true"
         aria-label="Sync conflict"

@@ -11,21 +11,16 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 /**
- * Rules that already fail across the app, so they are tolerated (and reported
- * as an annotation on the test) instead of failing it. Anything *not* listed
- * here fails the build the first time it appears — same ratchet as the ESLint
- * warning ceiling in package.json. When one is fixed, delete its line.
+ * Rules that fail across the app and are tolerated (reported as an annotation
+ * on the test) instead of failing it. Anything *not* listed here fails the
+ * build the first time it appears — same ratchet as the ESLint warning ceiling
+ * in package.json.
+ *
+ * Empty: every critical or serious axe rule passes on every screen the suite
+ * visits. Add a line here only for a violation that cannot be fixed in the
+ * same change that introduces it, say why, and delete it when it is fixed.
  */
-export const KNOWN_AXE_VIOLATIONS: Record<string, string> = {
-    // The `--sw-dim` token (#75798c) is 3.4–4.1:1 on the light surfaces; AA
-    // needs 4.5:1 for text this size. One token change fixes most instances.
-    'color-contrast': 'text-sw-dim and accent-on-ghost text are below 4.5:1',
-    // "Your account" / "Manage <name>" buttons show a name the label omits, so
-    // voice-control users saying what they see ("click Alice") miss them.
-    'label-content-name-mismatch': 'aria-label hides the visible name on account/member buttons',
-    // Theme toggle and settings gear in the desktop rail are 20×20px.
-    'target-size': 'desktop rail icon buttons are 20px, under the 24px minimum',
-};
+export const KNOWN_AXE_VIOLATIONS: Record<string, string> = {};
 
 /**
  * Rules switched off outright, each a deliberate product decision rather than
@@ -151,4 +146,29 @@ export async function expectEscapeCloses(page: Page, dialog: Locator) {
     await expect(dialog).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog, 'Escape should close the dialog').toBeHidden();
+}
+
+/**
+ * Closing a dialog hands focus back to the page — normally the control that
+ * opened it — rather than dropping it on <body>, which sends a keyboard user
+ * back to the top of the document.
+ */
+export async function expectFocusReturns(page: Page, dialog: Locator) {
+    await expect(dialog).toBeVisible();
+    // Let the dialog finish opening (and take focus) before closing it.
+    await expect
+        .poll(() => dialog.evaluate(el => el.contains(document.activeElement)))
+        .toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect
+        .poll(
+            () =>
+                page.evaluate(() => {
+                    const active = document.activeElement;
+                    return !!active && active !== document.body && !active.closest('[aria-modal="true"]');
+                }),
+            { message: 'focus should return to the page, not be dropped on <body>' },
+        )
+        .toBe(true);
 }

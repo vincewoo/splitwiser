@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X } from '@phosphor-icons/react';
 import { api } from './services/api';
 import { Button, Field, Notice } from './components/ui';
+import { useModalDialog } from './hooks/useModalDialog';
 
 interface AddGuestModalProps {
     isOpen: boolean;
@@ -21,6 +22,8 @@ const AddGuestModal: React.FC<AddGuestModalProps> = ({ isOpen, onClose, onGuestA
             setError(null);
         }
     }, [isOpen]);
+
+    const dialogRef = useModalDialog<HTMLDivElement>(onClose);
 
     if (!isOpen) return null;
 
@@ -64,6 +67,7 @@ const AddGuestModal: React.FC<AddGuestModalProps> = ({ isOpen, onClose, onGuestA
             onClick={handleBackdropClick}
         >
             <div
+                ref={dialogRef}
                 role="dialog"
                 aria-modal="true"
                 aria-label="Add guest"

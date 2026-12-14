@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowSquareOut, FilePdf, MagnifyingGlassPlus, X } from '@phosphor-icons/react';
 import { getApiUrl } from '../api';
+import { useModalDialog } from '../hooks/useModalDialog';
 
 export interface ReceiptViewerProps {
     /** The stored path, e.g. `/static/receipts/<uuid>.jpg`. */
@@ -49,21 +50,18 @@ const ReceiptViewer: React.FC<ReceiptViewerProps> = ({
     const [actualSize, setActualSize] = useState(false);
     const [failed, setFailed] = useState(false);
     const closeRef = useRef<HTMLButtonElement>(null);
+    const close = useCallback(() => setOpen(false), []);
+    const dialogRef = useModalDialog<HTMLDivElement>(close);
 
     useEffect(() => {
         if (!open) return;
 
-        const onKeyDown = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') setOpen(false);
-        };
-        document.addEventListener('keydown', onKeyDown);
         closeRef.current?.focus();
 
         const previousOverflow = document.body.style.overflow;
         document.body.style.overflow = 'hidden';
 
         return () => {
-            document.removeEventListener('keydown', onKeyDown);
             document.body.style.overflow = previousOverflow;
         };
     }, [open]);
@@ -120,6 +118,7 @@ const ReceiptViewer: React.FC<ReceiptViewerProps> = ({
 
             {open && (
                 <div
+                    ref={dialogRef}
                     role="dialog"
                     aria-modal="true"
                     aria-label="Receipt"

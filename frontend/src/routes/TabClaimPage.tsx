@@ -277,20 +277,20 @@ const TabClaimPage: React.FC = () => {
     // someone who is about to be recognised would ask a question we can answer.
     if (loading || authLoading || seating) {
         return (
-            <div className="min-h-screen bg-sw-bg text-sw-text font-sans flex items-center justify-center">
+            <main className="min-h-screen bg-sw-bg text-sw-text font-sans flex items-center justify-center">
                 <p className="text-sm text-sw-muted">Loading…</p>
-            </div>
+            </main>
         );
     }
 
     if (!tab) {
         return (
-            <div className="min-h-screen bg-sw-bg text-sw-text font-sans flex flex-col items-center justify-center gap-2 px-8 text-center">
-                <p className="text-[17px] font-medium">This link isn't working</p>
+            <main className="min-h-screen bg-sw-bg text-sw-text font-sans flex flex-col items-center justify-center gap-2 px-8 text-center">
+                <h1 className="text-[17px] font-medium">This link isn't working</h1>
                 <p className="text-[13px] text-sw-muted">
                     {error ?? 'It may have expired, or the tab is already closed.'}
                 </p>
-            </div>
+            </main>
         );
     }
 
@@ -298,7 +298,7 @@ const TabClaimPage: React.FC = () => {
     // the rename, but it renames the person already here rather than adding one.
     if (!identity || renaming) {
         return (
-            <div className="min-h-screen bg-sw-bg text-sw-text font-sans flex flex-col">
+            <main className="min-h-screen bg-sw-bg text-sw-text font-sans flex flex-col">
                 <div className="px-5 pt-[max(2rem,env(safe-area-inset-top))] pb-3.5">
                     <div className="text-xs uppercase tracking-[0.08em] text-sw-dim">
                         {tab.name}
@@ -367,7 +367,7 @@ const TabClaimPage: React.FC = () => {
                         </p>
                     )}
                 </form>
-            </div>
+            </main>
         );
     }
 
@@ -380,7 +380,7 @@ const TabClaimPage: React.FC = () => {
     const onMyAccount = Boolean(user) && mySeat?.user_id === user?.id;
 
     return (
-        <div className="min-h-screen bg-sw-bg text-sw-text font-sans flex flex-col">
+        <main className="min-h-screen bg-sw-bg text-sw-text font-sans flex flex-col">
             <div className="px-5 pt-[max(2rem,env(safe-area-inset-top))] pb-3.5 flex-none">
                 <div className="text-xs uppercase tracking-[0.08em] text-sw-dim">
                     {tab.name}
@@ -579,7 +579,7 @@ const TabClaimPage: React.FC = () => {
                         : "This tab has been closed — that's your final share."}
                 </p>
             </div>
-        </div>
+        </main>
     );
 };
 

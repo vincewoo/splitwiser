@@ -3,6 +3,7 @@ import { Plus, X } from '@phosphor-icons/react';
 import { api } from './services/api';
 import { Button, Field, Notice } from './components/ui';
 import { CONTROL_CLASS } from './components/ui/controlClass';
+import { useModalDialog } from './hooks/useModalDialog';
 
 interface Friend {
     id: number;
@@ -31,6 +32,8 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({ isOpen, onClose, onMemb
             setError(null);
         }
     }, [isOpen]);
+
+    const dialogRef = useModalDialog<HTMLDivElement>(onClose);
 
     if (!isOpen) return null;
 
@@ -97,6 +100,7 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({ isOpen, onClose, onMemb
             onClick={handleBackdropClick}
         >
             <div
+                ref={dialogRef}
                 role="dialog"
                 aria-modal="true"
                 aria-label="Add member"

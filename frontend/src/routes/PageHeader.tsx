@@ -12,7 +12,7 @@ export interface PageHeaderProps {
 
 /**
  * The bar at the top of every workspace pane: title, a quiet caption, and the
- * screen's actions.
+ * screen's actions. The title is the screen's one <h1>.
  */
 const PageHeader: React.FC<PageHeaderProps> = ({
     title,
@@ -26,7 +26,7 @@ const PageHeader: React.FC<PageHeaderProps> = ({
         }`}
     >
         <div className="min-w-0">
-            <div className="text-[19px] font-medium truncate">{title}</div>
+            <h1 className="text-[19px] font-medium truncate">{title}</h1>
             {caption && (
                 <div className="text-[12.5px] text-sw-dim lg:hidden truncate">
                     {caption}

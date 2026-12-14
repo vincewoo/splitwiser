@@ -317,3 +317,17 @@ export const amountToCents = (amount: string): number =>
  */
 export const centsToDisplayAmount = (cents: number): string =>
     (cents / 100).toFixed(2);
+
+/**
+ * Why a total cannot be saved, or null when it can. Every entry moves some
+ * money: a blank amount field reaches the save as 0 cents, and used to be
+ * stored as a $0.00 expense without a word. Unparseable input (NaN) and a
+ * negative figure are refused the same way. An itemized total comes from its
+ * lines rather than the amount field, so it gets its own wording.
+ */
+export const totalAmountError = (splitType: string, totalCents: number): string | null => {
+    if (totalCents > 0) return null;
+    return splitType === 'ITEMIZED'
+        ? 'Add at least one item with a price before saving.'
+        : 'Enter an amount greater than zero.';
+};

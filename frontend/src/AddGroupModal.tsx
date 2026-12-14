@@ -7,6 +7,7 @@ import { offlineGroupsApi } from './services/offlineApi';
 import { useSync } from './contexts/SyncContext';
 import { Button, Notice } from './components/ui';
 import { CONTROL_CLASS } from './components/ui/controlClass';
+import { useModalDialog } from './hooks/useModalDialog';
 
 interface AddGroupModalProps {
     isOpen: boolean;
@@ -31,6 +32,8 @@ const AddGroupModal: React.FC<AddGroupModalProps> = ({ isOpen, onClose, onGroupA
             setError(null);
         }
     }, [isOpen]);
+
+    const dialogRef = useModalDialog<HTMLDivElement>(onClose);
 
     if (!isOpen) return null;
 
@@ -80,6 +83,7 @@ const AddGroupModal: React.FC<AddGroupModalProps> = ({ isOpen, onClose, onGroupA
             onClick={handleBackdropClick}
         >
             <div
+                ref={dialogRef}
                 role="dialog"
                 aria-modal="true"
                 aria-label="Create new group"

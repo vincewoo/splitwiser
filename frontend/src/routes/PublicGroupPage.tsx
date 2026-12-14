@@ -81,33 +81,33 @@ const PublicGroupPage: React.FC = () => {
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-sw-bg text-sw-text font-sans flex items-center justify-center">
+            <main className="min-h-screen bg-sw-bg text-sw-text font-sans flex items-center justify-center">
                 <p className="text-sm text-sw-muted">Loading…</p>
-            </div>
+            </main>
         );
     }
 
     if (error || !group) {
         return (
-            <div className="min-h-screen bg-sw-bg text-sw-text font-sans flex flex-col items-center justify-center gap-2 px-8 text-center">
-                <p className="text-[17px] font-medium">This link isn't working</p>
+            <main className="min-h-screen bg-sw-bg text-sw-text font-sans flex flex-col items-center justify-center gap-2 px-8 text-center">
+                <h1 className="text-[17px] font-medium">This link isn't working</h1>
                 <p className="text-[13px] text-sw-muted">
                     {error ?? 'It may have been turned off by the group owner.'}
                 </p>
-            </div>
+            </main>
         );
     }
 
     const peopleCount = (group.members?.length ?? 0) + (group.guests?.length ?? 0);
 
     return (
-        <div className="min-h-screen bg-sw-bg text-sw-text font-sans flex flex-col">
+        <main className="min-h-screen bg-sw-bg text-sw-text font-sans flex flex-col">
             <div className="flex items-center gap-3 px-[18px] pb-3.5 pt-[max(1.5rem,env(safe-area-inset-top))] flex-none max-w-3xl w-full mx-auto">
                 <span className="text-[22px] flex-none" aria-hidden="true">
                     {group.icon || '👥'}
                 </span>
                 <div className="min-w-0">
-                    <div className="text-[19px] font-medium truncate">{group.name}</div>
+                    <h1 className="text-[19px] font-medium truncate">{group.name}</h1>
                     <div className="text-[12.5px] text-sw-dim">
                         {peopleCount} {peopleCount === 1 ? 'person' : 'people'} ·{' '}
                         {expenses.length}{' '}
@@ -272,7 +272,7 @@ const PublicGroupPage: React.FC = () => {
                     Shared from Splitwiser · settles in {group.default_currency}
                 </p>
             </div>
-        </div>
+        </main>
     );
 };
 
