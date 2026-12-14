@@ -196,7 +196,14 @@ const AppShell: React.FC = () => {
 
     const content = (
         <>
-            <Outlet context={shellActions} />
+            {/*
+              * The routed screen is the page's main content; the rail, tab bar
+              * and the dialogs below sit outside it, so "skip to main" lands
+              * on the screen itself.
+              */}
+            <main className="flex-1 min-h-0 flex flex-col overflow-hidden">
+                <Outlet context={shellActions} />
+            </main>
             {tabFlow}
 
             <ProfileSheet open={profileOpen} onClose={() => setProfileOpen(false)} />

@@ -488,9 +488,9 @@ const OverviewPage: React.FC = () => {
             <div className="flex items-center gap-3 px-5 pb-3.5 pt-[max(1rem,env(safe-area-inset-top))] flex-none">
                 <div className="min-w-0">
                     <div className="text-[13px] text-sw-dim">{timeOfDayGreeting()}</div>
-                    <div className="text-[22px] font-medium tracking-[-0.015em] truncate">
+                    <h1 className="text-[22px] font-medium tracking-[-0.015em] truncate">
                         Hey, {user?.full_name?.split(' ')[0] ?? 'there'}
-                    </div>
+                    </h1>
                 </div>
                 {/*
                   * The only route to account, help, theme and sign-out on

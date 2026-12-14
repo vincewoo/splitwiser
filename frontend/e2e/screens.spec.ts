@@ -16,7 +16,7 @@ import {
     type SeededUser,
 } from './support/api';
 import { openExpenseDetails } from './support/app';
-import { expect, knownIssue, test } from './support/fixtures';
+import { expect, test } from './support/fixtures';
 
 interface World {
     me: SeededUser;
@@ -103,17 +103,39 @@ test.describe('Every screen is usable', () => {
         await usable();
     });
 
-    test('screens have a main heading and a main landmark @known-issue', async ({ page, signIn }) => {
-        knownIssue('Signed-in screens have no <h1> and no <main>, so screen-reader users cannot jump to the content');
-        const world = await livedInAccount();
-        await signIn(world.me, '/');
+    /**
+     * Exactly one <h1> and one <main> per screen, once it has rendered, so a
+     * screen-reader user can jump straight to the content and hear what it is.
+     */
+    async function landmarksMissing(page: Page, screens: typeof signedInScreens, world: World) {
         const missing: string[] = [];
-        for (const [name, path] of signedInScreens) {
+        for (const [name, path] of screens) {
             await page.goto(path(world));
             await settled(page);
-            if (await page.getByRole('heading', { level: 1 }).count() === 0) missing.push(`${name}: no h1`);
-            if (await page.getByRole('main').count() === 0) missing.push(`${name}: no main landmark`);
+            for (const [what, locator] of [
+                ['h1', page.getByRole('heading', { level: 1 })],
+                ['main landmark', page.getByRole('main')],
+            ] as const) {
+                try {
+                    await expect(locator).toHaveCount(1, { timeout: 4000 });
+                } catch {
+                    missing.push(`${name}: ${await locator.count()} × ${what}`);
+                }
+            }
         }
-        expect(missing).toEqual([]);
+        return missing;
+    }
+
+    test('signed-in screens have a main heading and a main landmark', async ({ page, signIn }) => {
+        test.setTimeout(120_000);
+        const world = await livedInAccount();
+        await signIn(world.me, '/');
+        expect(await landmarksMissing(page, signedInScreens, world)).toEqual([]);
+    });
+
+    test('signed-out screens have a main heading and a main landmark', async ({ page }) => {
+        test.setTimeout(90_000);
+        const world = await livedInAccount();
+        expect(await landmarksMissing(page, publicScreens, world)).toEqual([]);
     });
 });

@@ -529,7 +529,7 @@ const GroupPage: React.FC = () => {
                             {group.icon || '👥'}
                         </span>
                         <div className="min-w-0">
-                            <div className="text-lg font-medium truncate">{group.name}</div>
+                            <h1 className="text-lg font-medium truncate">{group.name}</h1>
                             <div className="text-xs text-sw-dim truncate">
                                 {peopleCount} {peopleCount === 1 ? 'person' : 'people'} ·{' '}
                                 {expenses.length}{' '}
@@ -636,7 +636,7 @@ const GroupPage: React.FC = () => {
                 </button>
                 <div className="flex items-center gap-2 min-w-0">
                     <span className="text-[19px] flex-none">{group.icon || '👥'}</span>
-                    <span className="text-[17px] font-medium truncate">{group.name}</span>
+                    <h1 className="text-[17px] font-medium truncate">{group.name}</h1>
                 </div>
                 <button
                     type="button"

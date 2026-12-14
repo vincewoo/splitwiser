@@ -578,7 +578,7 @@ const TabBoardPage: React.FC = () => {
                     <ArrowLeft size={21} />
                 </button>
                 <div className="min-w-0">
-                    <div className="text-base font-medium truncate">{tab.name}</div>
+                    <h1 className="text-base font-medium truncate">{tab.name}</h1>
                     <div className="text-xs text-sw-dim flex items-center gap-1.5">
                         <span
                             className={`w-1.5 h-1.5 rounded-full ${

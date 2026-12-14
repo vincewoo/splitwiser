@@ -191,9 +191,9 @@ const PersonPage: React.FC = () => {
                 )}
                 <Avatar name={friend.full_name} size={34} variant="accent" />
                 <div className="min-w-0">
-                    <div className="text-[19px] font-medium truncate">
+                    <h1 className="text-[19px] font-medium truncate">
                         {friend.full_name}
-                    </div>
+                    </h1>
                     <div className="text-[12.5px] text-sw-dim truncate">{friend.email}</div>
                 </div>
                 <div className="ml-auto flex items-center gap-2 flex-none">
