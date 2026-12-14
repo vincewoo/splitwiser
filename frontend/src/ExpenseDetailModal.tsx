@@ -91,7 +91,17 @@ interface ExpenseDetailModalProps {
     shareLinkId?: string;
     readOnly?: boolean;
     groupDefaultCurrency?: string;
+    /**
+     * What the dialog opens on: the details (default), the edit form, or the
+     * delete confirmation. A caller whose button says "Edit" or "Delete"
+     * passes the matching mode, so one press does what it says. Opened
+     * straight into a mode, Cancel closes the dialog rather than dropping to
+     * a details view the caller never asked for.
+     */
+    initialMode?: ExpenseDetailMode;
 }
+
+export type ExpenseDetailMode = 'view' | 'edit' | 'delete';
 
 const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
     isOpen,
@@ -105,7 +115,8 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
     currentUserId,
     shareLinkId,
     readOnly = false,
-    groupDefaultCurrency
+    groupDefaultCurrency,
+    initialMode = 'view',
 }) => {
     const { isOnline: _isOnline } = useSync();
     const navigate = useNavigate();
@@ -211,6 +222,16 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
             fetchExpense();
         }
     }, [isOpen, expenseId]);
+
+    // Each opening starts on the mode asked for. Read-only viewers only ever
+    // see the details, whatever the caller passed.
+    const openedInto: ExpenseDetailMode = readOnly ? 'view' : initialMode;
+    useEffect(() => {
+        if (isOpen) {
+            setIsEditing(openedInto === 'edit');
+            setShowDeleteConfirm(openedInto === 'delete');
+        }
+    }, [isOpen, expenseId, openedInto]);
 
     useEffect(() => {
         if (expense) {
@@ -702,7 +723,10 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
                 aria-label={title}
                 className="bg-sw-surface text-sw-text w-full md:w-[448px] max-h-[90vh] rounded-t-sw-sheet md:rounded-sw-card-lg shadow-[0_0_0_1px_var(--sw-line)] overflow-y-auto flex flex-col"
             >
-                {isLoading ? (
+                {/* The last expense opened stays in state until the next one
+                    loads; showing it, worse in an edit form, would put the
+                    wrong figures under the right title. */}
+                {isLoading || (expense && expense.id !== expenseId) ? (
                     <div className="text-center py-8 text-[12.5px] text-sw-dim">Loading…</div>
                 ) : error ? (
                     <div className="text-center py-8 px-5">
@@ -750,7 +774,10 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
                                     </Button>
                                     <Button
                                         variant="secondary"
-                                        onClick={() => setShowDeleteConfirm(false)}
+                                        onClick={() => {
+                                            if (openedInto === 'delete') handleClose();
+                                            else setShowDeleteConfirm(false);
+                                        }}
                                         className="min-h-[44px]"
                                     >
                                         Cancel
@@ -1097,6 +1124,10 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
                                     <Button
                                         variant="ghost"
                                         onClick={() => {
+                                            if (openedInto === 'edit') {
+                                                handleClose();
+                                                return;
+                                            }
                                             setIsEditing(false);
                                             if (expense) populateFormFromExpense(expense);
                                         }}

@@ -7,6 +7,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { addEqualExpense, createGroup, createUser } from './support/api';
+import { openExpenseDetails } from './support/app';
 import { knownIssue, signInPage, test } from './support/fixtures';
 import { expectEscapeCloses, expectFocusMovesInto, expectFocusTrapped } from './support/usability';
 
@@ -64,10 +65,16 @@ const DIALOGS: DialogCase[] = [
     },
     {
         name: 'Expense details',
+        open: page => openExpenseDetails(page, 'Cabin'),
+        known: { focus: FOCUS, trap: TRAP, escape: ESC },
+    },
+    {
+        // The desktop expense pane's Edit opens this directly.
+        name: 'Edit expense',
         open: async page => {
             await page.getByRole('button', { name: /Cabin/ }).first().click();
             await page.getByRole('button', { name: 'Edit', exact: true }).click();
-            return page.getByRole('dialog', { name: 'Expense details' });
+            return page.getByRole('dialog', { name: 'Edit expense' });
         },
         known: { focus: FOCUS, trap: TRAP, escape: ESC },
     },

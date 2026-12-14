@@ -15,6 +15,7 @@ import {
     openTab,
     type SeededUser,
 } from './support/api';
+import { openExpenseDetails } from './support/app';
 import { expect, knownIssue, test } from './support/fixtures';
 
 interface World {
@@ -96,12 +97,8 @@ test.describe('Every screen is usable', () => {
 
     test('expense details read as words, not codes @known-issue', async ({ page, signIn, usable }) => {
         const world = await livedInAccount();
-        await signIn(world.me, `/groups/${world.groupId}`);
-        await page.getByRole('button', { name: /Cabin/ }).first().click();
-        const details = page.getByRole('dialog', { name: 'Expense details' });
-        // On desktop the row opens a side pane; its Edit opens the dialog.
-        if (!(await details.isVisible())) await page.getByRole('button', { name: 'Edit', exact: true }).click();
-        await expect(details).toBeVisible();
+        await signIn(world.me, '/');
+        await openExpenseDetails(page, 'Cabin');
         knownIssue('The details dialog shows "Split type EQUAL"; the desktop pane already says "Split equally"');
         await usable();
     });

@@ -2,17 +2,21 @@ import type { Page } from '@playwright/test';
 import { addEqualExpense, createGroup, createUser } from './support/api';
 import { isMobileLayout, openAddExpense, saveEqualExpense, showGroupSection } from './support/app';
 import { API_URL } from './support/env';
-import { expect, knownIssue, test } from './support/fixtures';
+import { expect, test } from './support/fixtures';
 
 /**
- * Open an expense from the group feed in its editor. On a phone the row opens
- * the details dialog; on desktop it opens the side pane, whose Edit opens the
- * details dialog (see the known issue below), so both end at the same Edit.
+ * Press Edit or Delete on an expense in the group feed. On a phone the row
+ * opens the details dialog, which has the buttons; on desktop it opens the
+ * side pane beside the list, which has them too. Either way it is one press.
  */
-async function openExpenseEditor(page: Page, description: string) {
+async function pressOnExpense(page: Page, description: string, button: 'Edit' | 'Delete') {
     await page.getByRole('button', { name: new RegExp(description) }).first().click();
-    if (!isMobileLayout(page)) await page.getByRole('button', { name: 'Edit', exact: true }).click();
-    await page.getByRole('dialog', { name: 'Expense details' }).getByRole('button', { name: 'Edit', exact: true }).click();
+    const holder = isMobileLayout(page) ? page.getByRole('dialog', { name: 'Expense details' }) : page;
+    await holder.getByRole('button', { name: button, exact: true }).click();
+}
+
+async function openExpenseEditor(page: Page, description: string) {
+    await pressOnExpense(page, description, 'Edit');
     const editor = page.getByRole('dialog', { name: 'Edit expense' });
     await expect(editor).toBeVisible();
     return editor;
@@ -55,10 +59,8 @@ test.describe('Expenses', () => {
         const editor = await openExpenseEditor(page, 'Groceries');
         await editor.getByRole('textbox', { name: 'Amount' }).fill('100');
         await editor.getByRole('button', { name: 'Save' }).click();
-        await expect(editor).toBeHidden();
-        // Close whatever details view is left over after saving.
-        const details = page.getByRole('dialog', { name: 'Expense details' });
-        if (await details.isVisible()) await details.getByRole('button', { name: 'Close' }).last().click();
+        // Saving puts the user back where they were, with nothing left open.
+        await expect(page.getByRole('dialog')).toHaveCount(0);
 
         await expectBalances(page, [/\+\$50\.00/]);
     });
@@ -70,10 +72,8 @@ test.describe('Expenses', () => {
         await addEqualExpense(me, group.id, 'Pizza', 3000, [carol]);
         await signIn(me, `/groups/${group.id}`);
 
-        await page.getByRole('button', { name: /Pizza/ }).first().click();
-        if (!isMobileLayout(page)) await page.getByRole('button', { name: 'Delete', exact: true }).click();
+        await pressOnExpense(page, 'Pizza', 'Delete');
         const details = page.getByRole('dialog', { name: 'Expense details' });
-        await details.getByRole('button', { name: 'Delete', exact: true }).click();
         await expect(details.getByText(/cannot be undone/)).toBeVisible();
         await details.getByRole('button', { name: 'Delete', exact: true }).click();
         await expect(details).toBeHidden();
@@ -104,17 +104,30 @@ test.describe('Expenses', () => {
         expect(await res.json()).toEqual([]);
     });
 
-    test('Edit and Delete in the desktop expense pane do what they say @known-issue', async ({ page, signIn }) => {
+    test('Edit and Delete in the desktop expense pane each take one press', async ({ page, signIn }) => {
         test.skip(isMobileLayout(page), 'The side pane is the desktop layout');
-        knownIssue('Both buttons open the read-only details dialog; the user has to press Edit/Delete a second time');
         const me = await createUser('Ezra Desk');
         const carol = await createUser('Carol');
         const group = await createGroup(me, 'Flat', { members: [carol] });
         await addEqualExpense(me, group.id, 'Lamp', 2000, [carol]);
         await signIn(me, `/groups/${group.id}`);
-
         await page.getByRole('button', { name: /Lamp/ }).first().click();
+
+        // Edit opens the form, filled in, not a second copy of the details.
         await page.getByRole('button', { name: 'Edit', exact: true }).click();
-        await expect(page.getByRole('dialog', { name: 'Edit expense' })).toBeVisible({ timeout: 3000 });
+        const editor = page.getByRole('dialog', { name: 'Edit expense' });
+        await expect(editor).toBeVisible();
+        await expect(editor.getByRole('textbox', { name: 'Description' })).toHaveValue('Lamp');
+        // Cancel goes back to the pane, which already shows the details.
+        await editor.getByRole('button', { name: 'Cancel' }).click();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+
+        // Delete asks to delete straight away.
+        await page.getByRole('button', { name: 'Delete', exact: true }).click();
+        const confirm = page.getByRole('dialog', { name: 'Expense details' });
+        await expect(confirm.getByText(/cannot be undone/)).toBeVisible();
+        await confirm.getByRole('button', { name: 'Cancel' }).click();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await expect(page.getByRole('button', { name: /Lamp/ }).first()).toBeVisible();
     });
 });

@@ -26,7 +26,7 @@ import GroupPersonSheet from '../components/group/GroupPersonSheet';
 import type { GroupPerson } from '../components/group/GroupPersonSheet';
 import SummarySection from '../components/summary/SummarySection';
 import AddExpenseModal from '../AddExpenseModal';
-import ExpenseDetailModal from '../ExpenseDetailModal';
+import ExpenseDetailModal, { type ExpenseDetailMode } from '../ExpenseDetailModal';
 import EditGroupModal from '../EditGroupModal';
 import DeleteGroupConfirm from '../DeleteGroupConfirm';
 import AddMemberModal from '../AddMemberModal';
@@ -89,6 +89,8 @@ const GroupPage: React.FC = () => {
     const [mobileTab, setMobileTab] = useState<MobileTab>('expenses');
     const [selectedId, setSelectedId] = useState<number | null>(null);
     const [editingExpenseId, setEditingExpenseId] = useState<number | null>(null);
+    /** Which mode the details dialog opens on; the desktop pane's buttons pick one. */
+    const [expenseDialogMode, setExpenseDialogMode] = useState<ExpenseDetailMode>('view');
     const [addExpenseOpen, setAddExpenseOpen] = useState(false);
     const [editGroupOpen, setEditGroupOpen] = useState(false);
     const [deleteGroupOpen, setDeleteGroupOpen] = useState(false);
@@ -185,8 +187,15 @@ const GroupPage: React.FC = () => {
             // Desktop shows it in the pane beside the list.
             setSelectedId(expense.id);
         } else {
+            setExpenseDialogMode('view');
             setEditingExpenseId(expense.id);
         }
+    };
+
+    /** Open the details dialog straight into editing or deleting. */
+    const openExpenseDialog = (expenseId: number, mode: ExpenseDetailMode) => {
+        setExpenseDialogMode(mode);
+        setEditingExpenseId(expenseId);
     };
 
     if (loading && !group) {
@@ -226,6 +235,7 @@ const GroupPage: React.FC = () => {
                 isOpen={editingExpenseId !== null}
                 expenseId={editingExpenseId}
                 onClose={() => setEditingExpenseId(null)}
+                initialMode={expenseDialogMode}
                 onExpenseUpdated={refreshAll}
                 onExpenseDeleted={() => {
                     setSelectedId(null);
@@ -597,8 +607,8 @@ const GroupPage: React.FC = () => {
                                     expense={selected}
                                     currentUserId={user?.id}
                                     payerName={payerName}
-                                    onEdit={() => setEditingExpenseId(selected.id)}
-                                    onDelete={() => setEditingExpenseId(selected.id)}
+                                    onEdit={() => openExpenseDialog(selected.id, 'edit')}
+                                    onDelete={() => openExpenseDialog(selected.id, 'delete')}
                                 />
                             )}
                             {balancesSection}
