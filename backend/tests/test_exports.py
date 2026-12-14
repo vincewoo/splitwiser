@@ -8,6 +8,8 @@ and asserts the maths reconciles. The heavy numeric coverage lives in
 import csv
 import io
 
+import pytest
+
 from auth import create_access_token, get_password_hash
 from models import Expense, ExpenseSplit, User
 
@@ -212,6 +214,33 @@ class TestRoundTrip:
         response = client.get(URL.format(group_id=group_id), headers=auth_headers)
         expense_rows = _rows(response, "EXPENSE")
         assert expense_rows[0][2].startswith("'=HYPERLINK")
+
+    @pytest.mark.parametrize("spelling", ["PERCENT", "PERCENTAGE"])
+    def test_a_percentage_split_notes_each_share(
+        self, client, test_user, auth_headers, spelling
+    ):
+        """The web form saves "PERCENT"; the sheet said "N% of total" only for
+        "PERCENTAGE", so real percent splits read as plain "stored"."""
+        group_id = _make_group(client, auth_headers)
+        guest_id = _add_guest(client, auth_headers, group_id, "Dave")
+        response = client.post("/expenses", json={
+            "description": "Rent",
+            "amount": 10000,
+            "currency": "USD",
+            "date": "2026-07-04",
+            "group_id": group_id,
+            "payer_id": test_user.id,
+            "split_type": spelling,
+            "splits": [
+                {"user_id": test_user.id, "is_guest": False, "amount_owed": 7000, "percentage": 70},
+                {"user_id": guest_id, "is_guest": True, "amount_owed": 3000, "percentage": 30},
+            ],
+        }, headers=auth_headers)
+        assert response.status_code == 200, response.text
+
+        sheet = client.get(URL.format(group_id=group_id), headers=auth_headers)
+        notes = sorted(row[-1] for row in _rows(sheet, "SPLIT") if row[2] == "Rent")
+        assert notes == ["30% of total", "70% of total"]
 
 
 class TestMoneyReceived:

@@ -139,6 +139,9 @@ describe('splitTypeLabel', () => {
         expect(splitTypeLabel('EQUAL')).toBe('Split equally');
         expect(splitTypeLabel('EXACT')).toBe('Split by exact amounts');
         expect(splitTypeLabel('PERCENTAGE')).toBe('Split by percentage');
+        // What the expense form actually saves.
+        expect(splitTypeLabel('PERCENT')).toBe('Split by percentage');
+        expect(splitMethodLabel('PERCENT')).toBe('By percentage');
         expect(splitTypeLabel('SHARES')).toBe('Split by shares');
         expect(splitTypeLabel('ITEMIZED')).toBe('Split by items');
     });

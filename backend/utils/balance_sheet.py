@@ -628,7 +628,8 @@ def build_balance_sheet(
             converted = convert_split_to_currency(split.amount_owed, expense, currency)
 
             note = "stored"
-            if (expense.split_type or "") == "PERCENTAGE" and split.percentage is not None:
+            # The web form saves "PERCENT"; "PERCENTAGE" is the older spelling.
+            if (expense.split_type or "") in ("PERCENT", "PERCENTAGE") and split.percentage is not None:
                 note = f"{split.percentage}% of total"
             elif (expense.split_type or "") == "SHARES" and split.shares is not None:
                 note = f"{split.shares} shares"

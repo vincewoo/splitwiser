@@ -97,6 +97,8 @@ export const getUserDisplayName = (
 const SPLIT_LABEL: Record<string, string> = {
     EQUAL: 'Split equally',
     EXACT: 'Split by exact amounts',
+    // The form saves 'PERCENT'; 'PERCENTAGE' is the API docs' and older rows'.
+    PERCENT: 'Split by percentage',
     PERCENTAGE: 'Split by percentage',
     SHARES: 'Split by shares',
     ITEMIZED: 'Split by items',
@@ -106,6 +108,7 @@ const SPLIT_LABEL: Record<string, string> = {
 const SHARE_LABEL: Record<string, string> = {
     EQUAL: 'Shared equally',
     EXACT: 'Shared by exact amounts',
+    PERCENT: 'Shared by percentage',
     PERCENTAGE: 'Shared by percentage',
     SHARES: 'Shared by shares',
     ITEMIZED: 'Shared by items',

@@ -22,6 +22,9 @@ function splitSummary(expense: GroupExpense): string {
     switch (expense.split_type) {
         case 'ITEMIZED':
             return 'itemized';
+        // The form saves 'PERCENT'; 'PERCENTAGE' is what the API docs and
+        // older rows say. Either is a percentage split, not an equal one.
+        case 'PERCENT':
         case 'PERCENTAGE':
             return `percentages, ${count} ways`;
         case 'SHARES':
