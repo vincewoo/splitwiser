@@ -1,6 +1,8 @@
 import React from 'react';
 import type { Participant } from '../../types/expense';
 import { getParticipantKey } from '../../utils/participantHelpers';
+import { splitTally } from '../../utils/splitTally';
+import { amountToCents } from '../../utils/amountInput';
 
 interface SplitDetailsInputProps {
     splitType: 'EXACT' | 'PERCENT' | 'SHARES';
@@ -9,6 +11,8 @@ interface SplitDetailsInputProps {
     onChange: (key: string, value: string) => void;
     currency: string;
     getParticipantName: (p: Participant) => string;
+    /** The expense's total as typed, for the running total under Exact. */
+    totalAmount?: string;
 }
 
 const SplitDetailsInput: React.FC<SplitDetailsInputProps> = ({
@@ -17,8 +21,20 @@ const SplitDetailsInput: React.FC<SplitDetailsInputProps> = ({
     splitDetails,
     onChange,
     currency,
-    getParticipantName
+    getParticipantName,
+    totalAmount = ''
 }) => {
+    const tally = splitTally(
+        splitType,
+        amountToCents(totalAmount),
+        participants.map(getParticipantKey),
+        splitDetails,
+        currency,
+    );
+    const tallyTone = tally?.state === 'over' ? 'text-sw-neg'
+        : tally?.state === 'done' ? 'text-sw-pos'
+        : 'text-sw-muted';
+
     const getUnitLabel = () => {
         switch (splitType) {
             case 'PERCENT':
@@ -56,6 +72,16 @@ const SplitDetailsInput: React.FC<SplitDetailsInputProps> = ({
                     </div>
                 );
             })}
+            {tally && (
+                // Polite: it changes on every keystroke, and should be read
+                // when the typing pauses, not over it.
+                <p
+                    className={`sw-num text-sm text-right font-medium ${tallyTone}`}
+                    aria-live="polite"
+                >
+                    {tally.text}
+                </p>
+            )}
         </div>
     );
 };

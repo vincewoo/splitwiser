@@ -1165,6 +1165,7 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
                                                 onChange={handleSplitDetailChange}
                                                 currency={currency}
                                                 getParticipantName={getParticipantName}
+                                                totalAmount={amount}
                                             />
                                         )}
                                     </div>

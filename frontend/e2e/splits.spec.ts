@@ -20,7 +20,7 @@ import {
     type StoredExpense,
 } from './support/api';
 import { openAddExpense, openExpenseDetails, showGroupSection } from './support/app';
-import { expect, knownIssue, test } from './support/fixtures';
+import { expect, test } from './support/fixtures';
 
 type SplitChoice = 'Equal' | 'Exact' | 'Percent' | 'Shares' | 'By item';
 
@@ -368,16 +368,23 @@ test.describe('Split types', () => {
         expect(shares).toEqual({ 'Mia Switch': 5000, Carol: 3000, Bob: 2000 });
     });
 
-    test('Exact and Percent show how much is left to assign @known-issue', async ({ page, signIn }) => {
-        knownIssue('Exact and Percent give no running total: nothing says "$30 left" until Save refuses or rewrites the total');
+    test('Exact and Percent show how much is left to assign', async ({ page, signIn, usable }) => {
         await sitDown(page, signIn, 'Mia Running');
         const dialog = await startExpense(page, { description: 'Dinner', amount: '100', split: 'Exact' });
         await fillPerPerson(dialog, 'USD', { You: '50', Carol: '20' });
-        await expect(dialog.getByText(/\$30\.00\s*(left|remaining|to go)/i)).toBeVisible({ timeout: 2000 });
+        await expect(dialog.getByText('$30.00 left of $100.00')).toBeVisible();
+        await fillPerPerson(dialog, 'USD', { Bob: '40' });
+        await expect(dialog.getByText('$10.00 over $100.00')).toBeVisible();
+        await fillPerPerson(dialog, 'USD', { Bob: '30' });
+        await expect(dialog.getByText('Adds up to $100.00')).toBeVisible();
+        await usable();
 
         await dialog.getByRole('radio', { name: 'Percent' }).click();
-        await fillPerPerson(dialog, '%', { You: '50', Carol: '20', Bob: '' });
-        await expect(dialog.getByText(/30\s*%\s*(left|remaining|to go)/i)).toBeVisible({ timeout: 2000 });
+        await expect(dialog.getByText('100% left')).toBeVisible();
+        await fillPerPerson(dialog, '%', { You: '50', Carol: '20' });
+        await expect(dialog.getByText('30% left')).toBeVisible();
+        await fillPerPerson(dialog, '%', { Bob: '30' });
+        await expect(dialog.getByText('Adds up to 100%')).toBeVisible();
     });
 });
 
