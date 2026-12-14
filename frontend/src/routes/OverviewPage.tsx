@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Handshake, Lightning } from '@phosphor-icons/react';
+import { Plus, Handshake, Lightning, Scan } from '@phosphor-icons/react';
 import {
     Avatar,
     Badge,
@@ -52,7 +52,7 @@ function timeOfDayGreeting(now = new Date()): string {
 const OverviewPage: React.FC = () => {
     usePageTitle('Overview');
     const navigate = useNavigate();
-    const { openAddExpense, openSettleUp, openProfile } = useShellActions();
+    const { openAddExpense, openSettleUp, openSplitBill, openProfile } = useShellActions();
     const isDesktop = useIsDesktop();
     const { user } = useAuth();
     const {
@@ -383,6 +383,13 @@ const OverviewPage: React.FC = () => {
                                 onClick={openSettleUp}
                             >
                                 Settle up
+                            </Button>
+                            <Button
+                                variant="secondary"
+                                icon={<Scan size={15} />}
+                                onClick={openSplitBill}
+                            >
+                                Split a bill
                             </Button>
                             <Button
                                 variant="primary"

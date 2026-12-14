@@ -163,9 +163,10 @@ const AppShell: React.FC = () => {
     );
     const openSettleUp = useCallback(() => navigate('/settle'), [navigate]);
     const openProfile = useCallback(() => setProfileOpen(true), []);
+    const openSplitBill = useCallback(() => setTabScannerOpen(true), []);
     const shellActions = useMemo<ShellActions>(
-        () => ({ openAddExpense, openAddIncome, openSettleUp, openProfile }),
-        [openAddExpense, openAddIncome, openSettleUp, openProfile]
+        () => ({ openAddExpense, openAddIncome, openSettleUp, openSplitBill, openProfile }),
+        [openAddExpense, openAddIncome, openSettleUp, openSplitBill, openProfile]
     );
 
     const tabFlow = (
@@ -265,7 +266,7 @@ const AppShell: React.FC = () => {
                 onClose={() => setFabOpen(false)}
                 onAddExpense={openAddExpense}
                 onAddIncome={openAddIncome}
-                onSplitBill={() => setTabScannerOpen(true)}
+                onSplitBill={openSplitBill}
                 onSettleUp={openSettleUp}
                 resumeTargets={resumeTargets}
             />

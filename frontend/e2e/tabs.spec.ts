@@ -7,7 +7,7 @@ import { devices, type Browser, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { createUser, getTab, openTab } from './support/api';
 import { isMobileLayout } from './support/app';
-import { expect, knownIssue, test } from './support/fixtures';
+import { expect, test } from './support/fixtures';
 
 const RECEIPT = fileURLToPath(new URL('./fixtures/receipt.png', import.meta.url));
 
@@ -26,15 +26,27 @@ async function guestAtTheTable(browser: Browser, shareToken: string): Promise<Pa
     return page;
 }
 
+/**
+ * Open the receipt scanner for a new tab the way each layout offers it: the
+ * + menu on a phone, the header's "Split a bill" on desktop (which has no
+ * + menu). Starts on the overview.
+ */
+async function startSplitBill(page: Page) {
+    if (isMobileLayout(page)) {
+        await page.getByRole('button', { name: 'New expense, tab or settlement' }).click();
+        await page.getByText('Split a bill at the table').click();
+    } else {
+        await page.getByRole('button', { name: 'Split a bill' }).click();
+    }
+    return page.getByRole('dialog', { name: 'Scan a receipt' });
+}
+
 test.describe('Tabs', () => {
-    test('a host scans a receipt and opens a tab from the + menu', async ({ page, signIn, usable }) => {
-        test.skip(!isMobileLayout(page), 'The + menu is the phone layout; desktop is the known issue below');
+    test('a host scans a receipt and opens a tab', async ({ page, signIn, usable }) => {
         const host = await createUser('Hana Host');
         await signIn(host, '/');
 
-        await page.getByRole('button', { name: 'New expense, tab or settlement' }).click();
-        await page.getByText('Split a bill at the table').click();
-        const scanner = page.getByRole('dialog', { name: 'Scan a receipt' });
+        const scanner = await startSplitBill(page);
         const chooser = page.waitForEvent('filechooser');
         await scanner.getByRole('button', { name: 'Choose an image or PDF from your library' }).click();
         await (await chooser).setFiles(RECEIPT);
@@ -59,7 +71,12 @@ test.describe('Tabs', () => {
         await expect(page).toHaveURL(/\/tabs\/\d+$/);
         await expect(page.getByText('E2E Diner').first()).toBeVisible();
         for (const item of DINER_ITEMS) {
-            await expect(page.getByRole('button', { name: `Claim ${item.description}` })).toBeVisible();
+            // The phone board is a list of claim buttons; the desktop board is
+            // an item × person grid of tick boxes, the host its first column.
+            const line = isMobileLayout(page)
+                ? page.getByRole('button', { name: `Claim ${item.description}` })
+                : page.getByRole('checkbox', { name: new RegExp(`had ${item.description}$`) });
+            await expect(line).toBeVisible();
         }
         await usable();
     });
@@ -149,24 +166,18 @@ test.describe('Tabs', () => {
         await guest.context().close();
     });
 
-    test('a desktop user can start a tab @known-issue', async ({ page, signIn }) => {
-        test.skip(isMobileLayout(page), 'Phones start tabs from the + menu (covered above)');
-        knownIssue('Only the phone + menu opens the tab scanner; desktop has no way in, though /tabs says "Scan a bill and open a tab"');
+    test('the Tabs screen can start a tab, on either layout', async ({ page, signIn }) => {
         const host = await createUser('Hana Desk');
         await signIn(host, '/tabs');
         await expect(page.getByText(/No tabs yet/)).toBeVisible();
-        await expect(
-            page.getByRole('button', { name: /split a bill|open a tab|new tab|scan a bill/i }),
-        ).toBeVisible({ timeout: 3000 });
+        await page.getByRole('button', { name: 'Split a bill' }).click();
+        await expect(page.getByRole('dialog', { name: 'Scan a receipt' })).toBeVisible();
     });
 
     test('every step of the receipt scanner has a way out', async ({ page, signIn }) => {
-        test.skip(!isMobileLayout(page), 'Reached from the phone + menu');
         const host = await createUser('Hana Undecided');
         await signIn(host, '/');
-        await page.getByRole('button', { name: 'New expense, tab or settlement' }).click();
-        await page.getByText('Split a bill at the table').click();
-        const scanner = page.getByRole('dialog', { name: 'Scan a receipt' });
+        const scanner = await startSplitBill(page);
         const chooser = page.waitForEvent('filechooser');
         await scanner.getByRole('button', { name: 'Choose an image or PDF from your library' }).click();
         await (await chooser).setFiles(RECEIPT);

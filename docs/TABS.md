@@ -20,6 +20,11 @@ closes.
 scan receipt → open tab → share link → people join and claim → close → one expense
 ```
 
+A tab starts from "Split a bill at the table" in the phone's + menu, or from
+the "Split a bill" button in the header of the Tabs screen (either layout) and
+of the desktop Overview. All three open the same scanner, which the app shell
+owns (`ShellActions.openSplitBill`).
+
 1. **Open.** `POST /tabs` with the scanned lines, tax, tip and printed total.
    The response carries a `share_token` — the only credential for the link.
    The tip is set here, on the "Where are you?" sheet, because a receipt is
