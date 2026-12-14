@@ -44,6 +44,7 @@ import {
     assembleSplitsPayload,
     amountToCents,
     centsToDisplayAmount,
+    totalAmountError,
     assignmentIsParticipant,
 } from './utils/expenseTransformations';
 import type { Friend } from './types/friend';
@@ -496,6 +497,26 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
      * summed figure in the same tap that accepts it.
      */
     const submitUpdate = async (totalAmountCents: number, splits: SplitResult[]) => {
+        // The last stop before every save path (plain, itemized, and the
+        // adopt-the-sum confirm), so none of them can store a $0.00 entry.
+        const savedTotal = splitType === 'ITEMIZED'
+            ? assembleItemizedPayload(
+                itemizedExpense.itemizedItems,
+                itemizedExpense.taxAmount,
+                itemizedExpense.tipAmount,
+            ).totalCents
+            : totalAmountCents;
+        const amountError = totalAmountError(splitType, savedTotal);
+        if (amountError) {
+            setAlertDialog({
+                isOpen: true,
+                title: 'No amount',
+                message: amountError,
+                type: 'error'
+            });
+            return;
+        }
+
         const payload: ExpensePayload = {
             description,
             amount: totalAmountCents,

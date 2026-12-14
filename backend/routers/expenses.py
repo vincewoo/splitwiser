@@ -62,6 +62,20 @@ def validate_income_kind(kind: str, amount: int, split_type: str) -> None:
         )
 
 
+def validate_positive_amount(kind: str, amount: int) -> None:
+    """
+    Every entry moves some money. A zero amount is what a blank amount field
+    used to submit, silently saving a $0.00 expense; a negative one would
+    reverse the money's direction, which is what income is for. Income keeps
+    its own, more specific message in ``validate_income_kind``.
+    """
+    if kind != models.KIND_INCOME and amount <= 0:
+        raise HTTPException(
+            status_code=400,
+            detail="Amount must be greater than zero",
+        )
+
+
 def validate_date_range(raw_date: str) -> None:
     """
     Enforce ``today - 100 years <= parsed_date <= today + 1 year``.
@@ -141,6 +155,7 @@ def create_expense(
     # an unbounded date blows up the Summary endpoint's bucket series.
     validate_date_range(expense.date)
 
+    validate_positive_amount(expense.kind, expense.amount)
     validate_income_kind(expense.kind, expense.amount, expense.split_type)
 
     # Fetch and cache the historical exchange rate for this expense
@@ -791,6 +806,7 @@ def update_expense(
     # preserves what is stored, so a stale client's edit cannot silently
     # downgrade an income row and reverse the money's direction.
     new_kind = expense_update.resolved_kind(expense.kind)
+    validate_positive_amount(new_kind, expense_update.amount)
     validate_income_kind(new_kind, expense_update.amount, expense_update.split_type)
 
     # Update expense fields

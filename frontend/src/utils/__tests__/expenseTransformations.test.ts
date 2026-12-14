@@ -17,6 +17,7 @@ import {
     assembleSplitsPayload,
     amountToCents,
     centsToDisplayAmount,
+    totalAmountError,
     itemDetailKeyForAssignment,
     itemDetailKeyForParticipant,
     assignmentIsParticipant,
@@ -790,5 +791,25 @@ describe('extractItemizedDataFromExpense — aliasing and round trip', () => {
             user_1: { shares: 2 },
             guest_3: { shares: 1 },
         });
+    });
+});
+
+describe('totalAmountError', () => {
+    it('accepts any positive total', () => {
+        expect(totalAmountError('EQUAL', 1)).toBeNull();
+        expect(totalAmountError('ITEMIZED', 2500)).toBeNull();
+    });
+
+    it('refuses a blank amount, which reaches the save as 0 cents', () => {
+        expect(totalAmountError('EQUAL', amountToCents(''))).toBe('Enter an amount greater than zero.');
+    });
+
+    it('refuses unparseable and negative input the same way', () => {
+        expect(totalAmountError('EXACT', amountToCents('abc'))).not.toBeNull();
+        expect(totalAmountError('SHARES', -500)).not.toBeNull();
+    });
+
+    it('points an itemized bill at its items, since it has no amount field', () => {
+        expect(totalAmountError('ITEMIZED', 0)).toBe('Add at least one item with a price before saving.');
     });
 });

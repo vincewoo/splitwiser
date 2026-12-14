@@ -83,8 +83,7 @@ test.describe('Expenses', () => {
         await expect(page.getByText('Nothing here yet.')).toBeVisible();
     });
 
-    test('an expense needs an amount @known-issue', async ({ page, signIn }) => {
-        knownIssue('Leaving the amount empty saves a $0.00 expense without a word');
+    test('an expense needs an amount', async ({ page, signIn }) => {
         const me = await createUser('Ezra Forgetful');
         const carol = await createUser('Carol');
         const group = await createGroup(me, 'Flat', { members: [carol] });
@@ -94,7 +93,9 @@ test.describe('Expenses', () => {
         await dialog.getByRole('textbox', { name: 'Description:' }).fill('Mystery');
         await dialog.getByRole('button', { name: 'Save' }).click();
 
-        // Refused, with the form still there to fix…
+        // Refused, saying why, with the form still there to fix…
+        await expect(page.getByText('Enter an amount greater than zero.')).toBeVisible();
+        await page.getByRole('button', { name: 'OK' }).click();
         await expect(dialog).toBeVisible();
         // …and nothing written behind the user's back.
         const res = await page.request.get(`${API_URL}/groups/${group.id}/expenses`, {
