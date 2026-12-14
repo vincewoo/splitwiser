@@ -17,7 +17,15 @@
  * override. We keep this app's existing `.dark` class instead — it is already
  * wired to localStorage, system preference and the PWA theme-color meta — so
  * the polarity is flipped here: `:root` holds the light values (the class-less
- * default) and `.dark` holds the dark ones. The hex values are verbatim.
+ * default) and `.dark` holds the dark ones.
+ *
+ * The hex values were verbatim, except where the bundle's text colours missed
+ * WCAG AA (4.5:1 for body-size text) on the surfaces they sit on. Each such
+ * token is darkened (light) or lightened (dark) along its own hue just far
+ * enough to pass on the darkest surface it is used on, and marked below.
+ * --sw-muted moves one step with --sw-dim so the two stay distinguishable.
+ * The e2e suite checks contrast with axe on every screen; see
+ * frontend/e2e/support/usability.ts.
  *
  * `--sw-canvas` from the bundle is deliberately omitted: it is the mockup
  * canvas behind the device frames, not a product surface.
@@ -28,10 +36,11 @@
     --sw-raise: #eceffb;
     --sw-sunk: #dfe3f2;
     --sw-text: #292b31;
-    --sw-muted: #595d6c;
-    --sw-dim: #75798c;
+    --sw-muted: #4d505d; /* AA: was #595d6c, kept a step above --sw-dim */
+    --sw-dim: #606373; /* AA: was #75798c, 3.4:1 on --sw-sunk */
     --sw-line: #cfd3e5;
-    --sw-accent: #796cbf;
+    /* AA: was #796cbf, 3.2:1 as avatar initials on --sw-accent-soft. */
+    --sw-accent: #5e4eb2;
     /*
      * Darkened from the bundle's #e7e5fe, which is within a hair of the light
      * --sw-bg (#e4e7f5): an accent avatar sitting straight on the page had no
@@ -39,9 +48,9 @@
      */
     --sw-accent-soft: #d9d5fb;
     --sw-accent-ghost: #f0eeff;
-    --sw-pos: #1c8567;
+    --sw-pos: #187157; /* AA: was #1c8567 */
     --sw-pos-soft: #d8f0e7;
-    --sw-neg: #b34a3f;
+    --sw-neg: #a7453b; /* AA: was #b34a3f */
     --sw-neg-soft: #f8e2df;
 
     /*
@@ -60,11 +69,12 @@
     --sw-raise: #2b2e3d;
     --sw-sunk: #1c1e2c;
     --sw-text: #e9e9ed;
-    --sw-muted: #9397ab;
-    --sw-dim: #75798c;
+    --sw-muted: #adb0bf; /* AA: was #9397ab, kept a step above --sw-dim */
+    --sw-dim: #9497a6; /* AA: was #75798c, 3.1:1 on --sw-raise */
     --sw-line: #3f424d;
-    --sw-accent: #9184d9;
-    --sw-accent-soft: #423a6a;
+    --sw-accent: #998ddc; /* AA: was #9184d9, 4.2:1 on --sw-raise */
+    /* AA: was #423a6a; darkened rather than lightening the accent further. */
+    --sw-accent-soft: #302a4d;
     --sw-accent-ghost: #2b2741;
     --sw-pos: #5fd0a8;
     --sw-pos-soft: #1d3f37;

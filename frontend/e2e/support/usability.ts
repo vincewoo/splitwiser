@@ -17,9 +17,6 @@ import { expect, type Locator, type Page, type TestInfo } from '@playwright/test
  * warning ceiling in package.json. When one is fixed, delete its line.
  */
 export const KNOWN_AXE_VIOLATIONS: Record<string, string> = {
-    // The `--sw-dim` token (#75798c) is 3.4–4.1:1 on the light surfaces; AA
-    // needs 4.5:1 for text this size. One token change fixes most instances.
-    'color-contrast': 'text-sw-dim and accent-on-ghost text are below 4.5:1',
     // "Your account" / "Manage <name>" buttons show a name the label omits, so
     // voice-control users saying what they see ("click Alice") miss them.
     'label-content-name-mismatch': 'aria-label hides the visible name on account/member buttons',

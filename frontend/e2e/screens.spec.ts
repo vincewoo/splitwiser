@@ -85,6 +85,19 @@ test.describe('Every screen is usable', () => {
         });
     }
 
+    // The same screens in dark mode, which has its own palette to keep legible.
+    // With no saved choice the app follows the system setting.
+    for (const [name, path] of signedInScreens) {
+        test(`${name} (dark)`, async ({ page, signIn, usable }) => {
+            await page.emulateMedia({ colorScheme: 'dark' });
+            const world = await livedInAccount();
+            await signIn(world.me, path(world));
+            await settled(page);
+            await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+            await usable();
+        });
+    }
+
     for (const [name, path] of publicScreens) {
         test(`${name} (signed out)`, async ({ page, usable }) => {
             const world = await livedInAccount();
