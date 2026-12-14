@@ -181,6 +181,17 @@ describe('ReceiptScanner tax and tip editing', () => {
         localStorage.clear();
     });
 
+    it('can be closed from the review step without retaking', async () => {
+        const onClose = vi.fn();
+        const onItemsDetected = vi.fn();
+        render(<ReceiptScanner onItemsDetected={onItemsDetected} onClose={onClose} />);
+        await scanToReview(scanResult);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+        expect(onClose).toHaveBeenCalledTimes(1);
+        expect(onItemsDetected).not.toHaveBeenCalled();
+    });
+
     it('prefills the inputs with what the scan read', async () => {
         const onItemsDetected = vi.fn();
         render(<ReceiptScanner onItemsDetected={onItemsDetected} onClose={() => {}} />);

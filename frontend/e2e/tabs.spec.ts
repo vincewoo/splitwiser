@@ -160,9 +160,8 @@ test.describe('Tabs', () => {
         ).toBeVisible({ timeout: 3000 });
     });
 
-    test('every step of the receipt scanner has a way out @known-issue', async ({ page, signIn }) => {
+    test('every step of the receipt scanner has a way out', async ({ page, signIn }) => {
         test.skip(!isMobileLayout(page), 'Reached from the phone + menu');
-        knownIssue('"Does this look right?" has no Close or Cancel; the only way out is Retake, then Close');
         const host = await createUser('Hana Undecided');
         await signIn(host, '/');
         await page.getByRole('button', { name: 'New expense, tab or settlement' }).click();
@@ -174,6 +173,7 @@ test.describe('Tabs', () => {
         await scanner.getByRole('button', { name: 'Read this receipt' }).click();
         await expect(scanner.getByText('Does this look right?')).toBeVisible();
 
-        await expect(scanner.getByRole('button', { name: /^(close|cancel)$/i })).toBeVisible({ timeout: 3000 });
+        await scanner.getByRole('button', { name: 'Close' }).click();
+        await expect(scanner).toBeHidden();
     });
 });

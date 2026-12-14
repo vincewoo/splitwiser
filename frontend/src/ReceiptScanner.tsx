@@ -610,6 +610,15 @@ const ReceiptScanner: React.FC<ReceiptScannerProps> = ({ onItemsDetected, onClos
                 {phase === 'review' && (
                     <>
                         <div className="flex items-center gap-3 px-[18px] py-3.5 flex-none">
+                            {/* Retake is not a way out: it drops back to capture with the photo still loaded. */}
+                            <button
+                                type="button"
+                                onClick={handleCancel}
+                                aria-label="Close"
+                                className="text-sw-muted hover:text-sw-text"
+                            >
+                                <X size={22} />
+                            </button>
                             <div className="text-[17px] font-medium">Does this look right?</div>
                             <Button
                                 variant="ghost"
