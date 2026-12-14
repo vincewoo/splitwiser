@@ -9,6 +9,8 @@ export default defineConfig(() => ({
     globals: true,
     environment: 'happy-dom',
     setupFiles: './src/test/setup.ts',
+    // e2e/ is Playwright's (npm run e2e); its *.spec.ts files are not Vitest's.
+    exclude: ['**/node_modules/**', '**/dist/**', 'e2e/**'],
   },
   server: {
     // Allow all hosts in dev mode for network access (e.g., testing from other devices)

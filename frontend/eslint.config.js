@@ -47,4 +47,17 @@ export default defineConfig([
       'react-refresh/only-export-components': 'warn',
     },
   },
+  {
+    // The Playwright suite runs in Node, not React. Its fixtures hand a
+    // callback named `use` to each test, which rules-of-hooks mistakes for
+    // React's `use` hook.
+    files: ['e2e/**/*.ts', 'playwright.config.ts'],
+    languageOptions: {
+      globals: globals.node,
+    },
+    rules: {
+      'react-hooks/rules-of-hooks': 'off',
+      'react-refresh/only-export-components': 'off',
+    },
+  },
 ])

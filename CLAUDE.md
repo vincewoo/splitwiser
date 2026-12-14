@@ -163,6 +163,17 @@ npm run test        # Run once
 npm run test:watch  # Watch mode
 ```
 
+End-to-end (Playwright: real backend + real frontend, desktop and phone
+viewports; starts and stops both servers itself):
+```bash
+cd frontend
+npm run e2e                     # Whole suite
+npm run e2e -- tabs.spec.ts     # One file
+npm run e2e:ui                  # Interactive runner
+npm run e2e -- --grep @known-issue  # Open usability bugs, as failing tests
+```
+See `frontend/e2e/README.md`, including the known-issue workflow.
+
 Test layout:
 - `backend/tests/test_utils_*.py` — unit tests for pure logic (split maths,
   validation, currency, display names, dates). No HTTP, no network.
@@ -173,6 +184,12 @@ Test layout:
 - `frontend/src/**/__tests__/` — colocated tests: pure-logic unit tests for
   utilities and hooks, plus React Testing Library component tests
   (e.g. `AddExpenseModal.groupMembers.test.tsx`, `ReceiptScanner.test.tsx`).
+- `frontend/e2e/*.spec.ts` — Playwright journeys against `backend/e2e_server.py`
+  (the real app on a throwaway database, rate limits off, outbound calls
+  stubbed). Every test also fails on console errors and API 5xx, and
+  `usable()` checks a screen for sideways scrolling, copy slips and new axe
+  violations. A bug that is not fixed yet is a test marked `knownIssue(...)`:
+  it must keep failing, and fails the build once it passes.
 
 Conventions:
 - Tests must not depend on execution order. Install FastAPI dependency
@@ -238,6 +255,9 @@ CI runs on Python 3.11 / Node 20, matching the production image:
 - `.github/workflows/audit.yml` — `pip-audit`, on dependency-file changes and
   weekly. Kept out of the deploy gate on purpose: a CVE disclosed upstream
   should not block an unrelated hotfix from shipping.
+- `.github/workflows/e2e.yml` — the Playwright suite, on pull requests into
+  `main`. Not in the deploy gate yet: it should prove stable on PRs first, then
+  move into `_tests.yml`.
 
 ### Database Migrations
 When schema changes are made, update the SQLite database:

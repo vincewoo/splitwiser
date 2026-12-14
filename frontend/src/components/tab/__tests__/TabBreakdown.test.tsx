@@ -102,6 +102,14 @@ describe('TabBreakdown', () => {
         expect(within(dani).getByText(/Nobody claimed it/)).toBeInTheDocument();
     });
 
+    it('does not say "split 1 ways" when only one person is at the table', () => {
+        renderBreakdown({ meId: 10, participants: [participants[0]] });
+
+        const maya = rowFor('You');
+        expect(within(maya).getByText(/Nobody claimed it/)).toBeInTheDocument();
+        expect(within(maya).queryByText(/split 1 ways/)).not.toBeInTheDocument();
+    });
+
     it('breaks the tax and the tip out separately', () => {
         renderBreakdown({ meId: 10 });
 
