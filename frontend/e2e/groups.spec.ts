@@ -1,0 +1,95 @@
+import { createGroup, createUser } from './support/api';
+import { isMobileLayout, showGroupSection } from './support/app';
+import { expect, test } from './support/fixtures';
+
+test.describe('Groups', () => {
+    test('creating a group from the Groups page', async ({ page, signIn, usable }) => {
+        const user = await createUser('Gail Organiser');
+        await signIn(user, '/groups');
+        await expect(page.getByText('No groups yet')).toBeVisible();
+        await usable();
+
+        await page.getByRole('button', { name: 'New group' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Create new group' });
+        await dialog.getByRole('textbox', { name: 'Group name' }).fill('Lake House');
+        await dialog.getByRole('combobox', { name: 'Default currency' }).selectOption('EUR');
+        await dialog.getByRole('button', { name: 'Create group' }).click();
+        await expect(dialog).toBeHidden();
+
+        // The new group is listed straight away, without a reload…
+        const row = page.getByRole('button', { name: /Lake House/ }).last();
+        await expect(row).toBeVisible();
+        await expect(page.getByText('No groups yet')).toBeHidden();
+
+        // …and opens to its own page, in the currency that was picked.
+        await row.click();
+        await expect(page).toHaveURL(/\/groups\/\d+$/);
+        await expect(page.getByText('Lake House').first()).toBeVisible();
+        if (!isMobileLayout(page)) await expect(page.getByText(/settles in EUR/)).toBeVisible();
+        await usable();
+    });
+
+    test('a group cannot be created without a name', async ({ page, signIn }) => {
+        const user = await createUser('Gail Hasty');
+        await signIn(user, '/groups');
+        await page.getByRole('button', { name: 'New group' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Create new group' });
+
+        // Either the button refuses or submitting explains — never a silent
+        // no-op and never an unnamed group.
+        const create = dialog.getByRole('button', { name: 'Create group' });
+        if (await create.isEnabled()) {
+            await create.click();
+            await expect(dialog).toBeVisible();
+            const name = dialog.getByRole('textbox', { name: 'Group name' });
+            const explained = await name.evaluate((el: HTMLInputElement) => !el.validity.valid)
+                || await dialog.getByText(/name/i).filter({ hasNotText: 'Group name' }).count() > 0;
+            expect(explained, 'Submitting a nameless group should say why it was refused').toBe(true);
+        }
+        await dialog.getByRole('button', { name: 'Cancel' }).click();
+        await expect(page.getByText('No groups yet')).toBeVisible();
+    });
+
+    test('adding a guest to a group', async ({ page, signIn, usable }) => {
+        const owner = await createUser('Gail Host');
+        const group = await createGroup(owner, 'Book Club');
+        await signIn(owner, `/groups/${group.id}`);
+        await showGroupSection(page, 'People');
+
+        await page.getByRole('button', { name: 'Guest', exact: true }).click();
+        const dialog = page.getByRole('dialog', { name: 'Add guest' });
+        await dialog.getByRole('textbox', { name: 'Guest name' }).fill('Morgan');
+        await dialog.getByRole('button', { name: 'Add guest' }).click();
+        await expect(dialog).toBeHidden();
+
+        await expect(page.getByRole('button', { name: 'Manage Morgan' })).toBeVisible();
+        if (!isMobileLayout(page)) await expect(page.getByText('People · 2')).toBeVisible();
+        await usable();
+    });
+
+    test('a member added by email sees the group on their own Groups page', async ({ browser, page, signIn }) => {
+        const owner = await createUser('Gail Owner');
+        const friend = await createUser('Frankie Friend');
+        const group = await createGroup(owner, 'Climbing');
+        await signIn(owner, `/groups/${group.id}`);
+        await showGroupSection(page, 'People');
+
+        await page.getByRole('button', { name: 'Add', exact: true }).click();
+        const dialog = page.getByRole('dialog').last();
+        await dialog.getByRole('textbox').first().fill(friend.email);
+        await dialog.getByRole('button', { name: /^add/i }).last().click();
+        await expect(page.getByRole('button', { name: 'Manage Frankie Friend' })).toBeVisible();
+
+        // The other person, in their own browser.
+        const context = await browser.newContext();
+        const theirPage = await context.newPage();
+        await theirPage.goto('/login');
+        await theirPage.evaluate(([a, r]) => {
+            localStorage.setItem('token', a);
+            localStorage.setItem('refreshToken', r);
+        }, [friend.accessToken, friend.refreshToken]);
+        await theirPage.goto('/groups');
+        await expect(theirPage.getByRole('button', { name: /Climbing/ }).first()).toBeVisible();
+        await context.close();
+    });
+});

@@ -37,7 +37,11 @@ export interface TabBreakdownProps {
 /** "split 3 ways" / "nobody claimed it — split 4 ways" */
 function lineCaption(line: TabShareLine): string | null {
     if (line.orphan) {
-        return `Nobody claimed it — split ${line.splitCount} ways`;
+        // With one person at the table there is nothing to split it between;
+        // "split 1 ways" is what this said before the e2e copy check caught it.
+        return line.splitCount > 1
+            ? `Nobody claimed it — split ${line.splitCount} ways`
+            : 'Nobody claimed it';
     }
     if (line.splitCount > 1) {
         return `Split ${line.splitCount} ways`;
