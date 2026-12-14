@@ -342,15 +342,30 @@ test.describe('Split types', () => {
         expect(after.expense.amount).toBe(2700);
     });
 
-    test('switching split type starts the new type from blank @known-issue', async ({ page, signIn }) => {
-        knownIssue('Figures typed for one split type carry over to the next: $50 under Exact becomes 50% under Percent');
-        await sitDown(page, signIn, 'Mia Switch');
+    test('each split type keeps its own figures', async ({ page, signIn }) => {
+        const table = await sitDown(page, signIn, 'Mia Switch');
         const dialog = await startExpense(page, { description: 'Dinner', amount: '100', split: 'Exact' });
         await fillPerPerson(dialog, 'USD', { You: '50', Carol: '30', Bob: '20' });
         await dialog.getByRole('radio', { name: 'Percent' }).click();
 
-        // A dollar figure is not a percentage: the Percent inputs should be empty.
-        await expect(dialog.getByRole('textbox', { name: 'You %' })).toHaveValue('', { timeout: 2000 });
+        // A dollar figure is not a percentage: Percent starts empty.
+        for (const name of ['You', 'Carol', 'Bob']) {
+            await expect(dialog.getByRole('textbox', { name: `${name} %` })).toHaveValue('');
+        }
+        await fillPerPerson(dialog, '%', { You: '60', Carol: '20', Bob: '20' });
+
+        // Shares has its own blank slate too, and going back loses nothing.
+        await dialog.getByRole('radio', { name: 'Shares' }).click();
+        await expect(dialog.getByRole('textbox', { name: 'You shares' })).toHaveValue('');
+        await dialog.getByRole('radio', { name: 'Exact' }).click();
+        await expect(dialog.getByRole('textbox', { name: 'You USD' })).toHaveValue('50');
+        await expect(dialog.getByRole('textbox', { name: 'Carol USD' })).toHaveValue('30');
+
+        // Saving uses the type on screen, not the one typed last.
+        await save(dialog);
+        const { expense, shares } = await storedShares(table);
+        expect(expense.split_type).toBe('EXACT');
+        expect(shares).toEqual({ 'Mia Switch': 5000, Carol: 3000, Bob: 2000 });
     });
 
     test('Exact and Percent show how much is left to assign @known-issue', async ({ page, signIn }) => {

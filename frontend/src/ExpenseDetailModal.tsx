@@ -187,7 +187,12 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
 
     // Use custom hooks
     const itemizedExpense = useItemizedExpense();
-    const { splitDetails, setSplitDetails, handleSplitDetailChange } = useSplitDetails();
+    const { splitDetails, setSplitDetails, handleSplitDetailChange, switchSplitType } = useSplitDetails();
+    // Each split type keeps its own figures: $50 must not reappear as 50%.
+    const changeSplitType = (next: SplitType) => {
+        switchSplitType(splitType, next);
+        setSplitType(next);
+    };
 
     // Toggle expense guest paid status
     const toggleExpenseGuestPaid = async (guestId: number, paid: boolean) => {
@@ -1061,7 +1066,7 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
                                         <span className={LABEL_CLASS}>Split by</span>
                                         <ExpenseSplitTypeSelector
                                             value={splitType}
-                                            onChange={setSplitType}
+                                            onChange={changeSplitType}
                                             allowItemized={!income}
                                         />
 

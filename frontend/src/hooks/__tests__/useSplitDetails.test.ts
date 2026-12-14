@@ -91,4 +91,51 @@ describe('useSplitDetails', () => {
         expect(first).toEqual({ user_1: '10' });
         expect(result.current.splitDetails).not.toBe(first);
     });
+
+    describe('switchSplitType', () => {
+        it('starts a type from blank instead of reading another type\'s figures', () => {
+            const { result } = renderHook(() => useSplitDetails());
+            act(() => result.current.handleSplitDetailChange('user_1', '50'));
+            act(() => result.current.switchSplitType('EXACT', 'PERCENT'));
+            expect(result.current.splitDetails).toEqual({});
+        });
+
+        it('brings a type\'s own figures back when switching back', () => {
+            const { result } = renderHook(() => useSplitDetails());
+            act(() => result.current.handleSplitDetailChange('user_1', '50'));
+            act(() => result.current.switchSplitType('EXACT', 'PERCENT'));
+            act(() => result.current.handleSplitDetailChange('user_1', '60'));
+            act(() => result.current.switchSplitType('PERCENT', 'EQUAL'));
+            act(() => result.current.switchSplitType('EQUAL', 'EXACT'));
+            expect(result.current.splitDetails).toEqual({ user_1: '50' });
+            act(() => result.current.switchSplitType('EXACT', 'PERCENT'));
+            expect(result.current.splitDetails).toEqual({ user_1: '60' });
+        });
+
+        it('does nothing when the type does not change', () => {
+            const { result } = renderHook(() => useSplitDetails());
+            act(() => result.current.handleSplitDetailChange('user_1', '50'));
+            act(() => result.current.switchSplitType('EXACT', 'EXACT'));
+            expect(result.current.splitDetails).toEqual({ user_1: '50' });
+        });
+
+        it('forgets set-aside figures when the form is reset', () => {
+            const { result } = renderHook(() => useSplitDetails());
+            act(() => result.current.handleSplitDetailChange('user_1', '50'));
+            act(() => result.current.switchSplitType('EXACT', 'PERCENT'));
+            act(() => result.current.setSplitDetails({}));
+            act(() => result.current.switchSplitType('PERCENT', 'EXACT'));
+            expect(result.current.splitDetails).toEqual({});
+        });
+
+        it('drops a removed person from every type\'s figures', () => {
+            const { result } = renderHook(() => useSplitDetails());
+            act(() => result.current.handleSplitDetailChange('user_1', '50'));
+            act(() => result.current.handleSplitDetailChange('user_2', '50'));
+            act(() => result.current.switchSplitType('EXACT', 'PERCENT'));
+            act(() => result.current.removeSplitDetail('user_2'));
+            act(() => result.current.switchSplitType('PERCENT', 'EXACT'));
+            expect(result.current.splitDetails).toEqual({ user_1: '50' });
+        });
+    });
 });

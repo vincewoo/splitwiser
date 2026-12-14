@@ -184,7 +184,12 @@ const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
     const ocrValidationWarning = receiptReconciliation && !ocrWarningDismissed
         ? reconciliationWarning(receiptReconciliation, cents => `${currency} ${centsToDisplayAmount(cents)}`)
         : null;
-    const { splitDetails, handleSplitDetailChange, removeSplitDetail, setSplitDetails } = useSplitDetails();
+    const { splitDetails, handleSplitDetailChange, removeSplitDetail, setSplitDetails, switchSplitType } = useSplitDetails();
+    // Each split type keeps its own figures: $50 must not reappear as 50%.
+    const changeSplitType = (next: SplitType) => {
+        switchSplitType(splitType, next);
+        setSplitType(next);
+    };
 
     /*
      * `groups` comes from the list endpoint, which carries the group but not
@@ -311,7 +316,7 @@ const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
             // Money received has no receipt to itemize, and the settlement
             // checkbox is hidden — clear it so a stale tick can't send the
             // contradictory kind=income + is_settlement=true the server 400s.
-            if (splitType === 'ITEMIZED') setSplitType('EQUAL');
+            if (splitType === 'ITEMIZED') changeSplitType('EQUAL');
             setIsSettlement(false);
             // A receipt scanned in expense mode describes a bill this entry no
             // longer is — drop the receipt path, the scanned-items preview and
@@ -344,7 +349,7 @@ const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
         itemizedExpense.setTaxAmount(taxCents != null && taxCents > 0 ? (taxCents / 100).toFixed(2) : '');
         itemizedExpense.setTipAmount(tipCents != null && tipCents > 0 ? (tipCents / 100).toFixed(2) : '');
 
-        setSplitType('ITEMIZED');
+        changeSplitType('ITEMIZED');
 
         if (totalCents != null && totalCents > 0) {
             setAmount((totalCents / 100).toFixed(2));
@@ -1267,7 +1272,7 @@ const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                             <label className="block text-sw-muted text-sm font-bold mb-2">Split by:</label>
                             <ExpenseSplitTypeSelector
                                 value={splitType}
-                                onChange={setSplitType}
+                                onChange={changeSplitType}
                                 allowItemized={!isIncome}
                             />
 
