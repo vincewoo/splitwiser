@@ -19,7 +19,7 @@ import {
     type SeededUser,
     type StoredExpense,
 } from './support/api';
-import { openAddExpense, openExpenseDetails, showGroupSection } from './support/app';
+import { isMobileLayout, openAddExpense, openExpenseDetails, showGroupSection } from './support/app';
 import { expect, test } from './support/fixtures';
 
 type SplitChoice = 'Equal' | 'Exact' | 'Percent' | 'Shares' | 'By item';
@@ -251,7 +251,7 @@ test.describe('Split types', () => {
         expect(shares).toMatchObject({ Carol: 800, Bob: 1200 });
     });
 
-    test('By item: a line nobody had can still be saved knowingly, on the payer', async ({ page, signIn }) => {
+    test('By item: a line nobody had can still be saved knowingly, on the payer, and stays flagged', async ({ page, signIn, usable }) => {
         const table = await sitDown(page, signIn, 'Mia Covers');
         const dialog = await startExpense(page, { description: 'Bar', split: 'By item' });
         await addItem(page, dialog, 'Nachos', '12');
@@ -266,6 +266,25 @@ test.describe('Split types', () => {
         expect(await getGroupBalances(table.me, table.groupId)).toMatchObject({
             'Mia Covers': 800, Carol: -800,
         });
+
+        // Saved knowingly is not forgotten: the group's list flags the row...
+        await page.goto(`/groups/${table.groupId}`);
+        await showGroupSection(page, 'Expenses');
+        const row = page.getByRole('button', { name: /Bar.*unassigned items/ }).first();
+        await expect(row).toBeVisible();
+        if (!isMobileLayout(page)) {
+            // ...the desktop pane says so beside it...
+            await row.click();
+            await expect(page.getByText("Some items aren't assigned to anyone, so the payer covers them.")).toBeVisible();
+            await usable();
+        }
+
+        // ...and the details name the line and who is carrying it.
+        const details = await openExpenseDetails(page, 'Bar');
+        await expect(details.getByRole('alert')).toHaveText(
+            "Nachos ($12.00) isn't assigned to anyone, so you cover it. Edit the expense to choose who had it.",
+        );
+        await usable();
     });
 
     test('the editor asks too, before saving an itemized expense with a line nobody had', async ({ page, signIn }) => {

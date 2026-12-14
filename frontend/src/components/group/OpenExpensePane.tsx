@@ -1,6 +1,6 @@
 import React from 'react';
 import { PencilSimple, Trash } from '@phosphor-icons/react';
-import { Avatar, Button, IconTile, Money, TagPill } from '../ui';
+import { Avatar, Button, IconTile, Money, Notice, TagPill } from '../ui';
 import ReceiptViewer from '../ReceiptViewer';
 import { formatDate, splitTypeLabel } from '../../utils/formatters';
 import { fallbackIcon, isIncome } from '../../utils/expenseKind';
@@ -93,6 +93,15 @@ const OpenExpensePane: React.FC<OpenExpensePaneProps> = ({
             <div className="mb-3.5">
                 <ReceiptViewer path={expense.receipt_image_path} />
             </div>
+        )}
+
+        {/* The list's row carries no items, so this cannot name them; the
+            editor (and the details dialog on mobile) does. */}
+        {expense.has_unknown_assignments && (
+            <Notice tone="error" className="mb-3.5">
+                Some items aren't assigned to anyone, so the payer covers them.
+                {readOnly ? '' : ' Edit the expense to choose who had them.'}
+            </Notice>
         )}
 
         {expense.splits?.length > 0 && (

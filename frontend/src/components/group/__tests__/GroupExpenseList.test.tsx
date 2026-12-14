@@ -148,4 +148,22 @@ describe('GroupExpenseList', () => {
         expect(screen.getByText('🏦')).toBeInTheDocument();
         expect(container.querySelector('[class*="opacity-"]')).not.toBeNull();
     });
+
+    it('flags an itemized expense saved with lines nobody had, in place of "itemized"', () => {
+        render(
+            <GroupExpenseList
+                expenses={[
+                    { ...expense, id: 3, description: 'Bar', split_type: 'ITEMIZED', has_unknown_assignments: true },
+                    { ...expense, id: 4, description: 'Diner', split_type: 'ITEMIZED' },
+                ]}
+                currentUserId={VINCE}
+                payerName={() => 'Tim paid'}
+                onSelect={() => {}}
+            />,
+        );
+        expect(screen.getByRole('button', { name: /Bar unassigned items/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Diner itemized/ })).toBeInTheDocument();
+        expect(screen.getAllByText('itemized', { exact: true })).toHaveLength(1);
+    });
 });
+

@@ -35,7 +35,7 @@ import {
     calculatePersonItemBreakdown
 } from './utils/expenseCalculations';
 import type { SplitResult } from './utils/expenseCalculations';
-import { getUnassignedItemsWarning } from './utils/unassignedItems';
+import { getUnassignedItemsWarning, unassignedItemsNote } from './utils/unassignedItems';
 import { getExactTotalAdjustment } from './utils/exactTotalAdjustment';
 import {
     extractParticipantKeysFromExpense,
@@ -729,6 +729,12 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
      */
     const income = expense ? isIncome(expense) : false;
 
+    // A saved itemized expense with lines nobody had: say so, since their cost
+    // sits on the payer without anyone having agreed to it.
+    const unassignedNote = expense && !isEditing
+        ? unassignedItemsNote(expense.split_type, expense.items ?? [], expense.currency, payerDisplayName())
+        : null;
+
     /** One title for the heading and the dialog's aria-label alike. */
     const title = isEditing
         ? income
@@ -1340,6 +1346,12 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
                                                 path={expense.receipt_image_path}
                                             />
                                         </div>
+                                    )}
+
+                                    {unassignedNote && (
+                                        <Notice tone="error" className="mb-4">
+                                            {unassignedNote}
+                                        </Notice>
                                     )}
 
                                     <div className="border-t border-sw-line pt-4">

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import type { ExpenseItem } from '../../types/expense';
-import { getUnassignedItemsWarning } from '../unassignedItems';
+import { getUnassignedItemsWarning, unassignedItemsNote } from '../unassignedItems';
 
 const item = (description: string, price: number, assigned = false, is_tax_tip = false): ExpenseItem => ({
     description,
@@ -56,5 +56,24 @@ describe('getUnassignedItemsWarning', () => {
     it('uses the expense currency', () => {
         const warning = getUnassignedItemsWarning('ITEMIZED', [item('Wurst', 650)], 'EUR', 'You');
         expect(warning!.message).toContain('Wurst (€6.50)');
+    });
+});
+
+describe('unassignedItemsNote', () => {
+    it('says, in the present, which line nobody had and who covers it', () => {
+        expect(unassignedItemsNote('ITEMIZED', [item('Nachos', 1200), item('Beer', 800, true)], 'USD', 'Mia'))
+            .toBe("Nachos ($12.00) isn't assigned to anyone, so Mia covers it. Edit the expense to choose who had it.");
+    });
+
+    it('agrees with "you" and totals several lines', () => {
+        expect(unassignedItemsNote('ITEMIZED', [item('Nachos', 1200), item('Fries', 500)], 'USD', 'You'))
+            .toBe("Nachos ($12.00) and Fries ($5.00) aren't assigned to anyone, so you cover them, $17.00 in all. " +
+                'Edit the expense to choose who had them.');
+    });
+
+    it('has nothing to say when every line has somebody, tax and tip aside', () => {
+        expect(unassignedItemsNote('ITEMIZED', [item('Beer', 800, true), item('Tax', 80, false, true)], 'USD', 'You'))
+            .toBeNull();
+        expect(unassignedItemsNote('EQUAL', [item('Nachos', 1200)], 'USD', 'You')).toBeNull();
     });
 });

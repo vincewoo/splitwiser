@@ -33,17 +33,15 @@ export interface UnassignedItemsWarning {
  * `payerName` is the payer as the form names them: "You" for the signed-in
  * user, otherwise their name. Null when the payer cannot be named.
  */
-export const getUnassignedItemsWarning = (
-    splitType: string,
-    items: ExpenseItem[],
-    currency: string,
-    payerName: string | null,
-): UnassignedItemsWarning | null => {
-    if (splitType !== 'ITEMIZED') return null;
+/** What either flow needs of a line: the editor's and the stored shape both fit. */
+type ItemLine = Pick<ExpenseItem, 'description' | 'price' | 'is_tax_tip'> & { assignments: unknown[] };
+
+/** The lines nobody had, and the phrases both the confirm and the note use. */
+function describeUnassigned<T extends ItemLine>(items: T[], currency: string, payerName: string | null) {
     const unassigned = items.filter(item => !item.is_tax_tip && item.assignments.length === 0);
     if (unassigned.length === 0) return null;
 
-    const line = (item: ExpenseItem) => `${item.description || 'An unnamed item'} (${formatMoney(item.price, currency)})`;
+    const line = (item: T) => `${item.description || 'An unnamed item'} (${formatMoney(item.price, currency)})`;
     const one = unassigned.length === 1;
     const listed = one
         ? line(unassigned[0])
@@ -52,6 +50,19 @@ export const getUnassignedItemsWarning = (
 
     const who = payerName === null ? 'the payer' : payerName === 'You' ? 'you' : payerName;
     const cost = one ? 'it' : `them, ${formatMoney(totalCents, currency)} in all`;
+    return { unassigned, one, listed, who, cost };
+}
+
+export const getUnassignedItemsWarning = (
+    splitType: string,
+    items: ExpenseItem[],
+    currency: string,
+    payerName: string | null,
+): UnassignedItemsWarning | null => {
+    if (splitType !== 'ITEMIZED') return null;
+    const described = describeUnassigned(items, currency, payerName);
+    if (!described) return null;
+    const { unassigned, one, listed, who, cost } = described;
 
     return {
         items: unassigned,
@@ -62,4 +73,27 @@ export const getUnassignedItemsWarning = (
         confirmText: 'Save anyway',
         cancelText: 'Go back',
     };
+};
+
+/**
+ * The same fact, stated on a saved expense: the server flags one saved with
+ * lines nobody had (`has_unknown_assignments`), and the expense's details
+ * say which lines and who is carrying them, so a missed line can be noticed
+ * after the fact and not only at save time.
+ *
+ * Present tense, since it has already happened: "so Mia covers it".
+ */
+export const unassignedItemsNote = (
+    splitType: string,
+    items: ItemLine[],
+    currency: string,
+    payerName: string | null,
+): string | null => {
+    if (splitType !== 'ITEMIZED') return null;
+    const described = describeUnassigned(items, currency, payerName);
+    if (!described) return null;
+    const { one, listed, who, cost } = described;
+    const covers = who === 'you' ? 'cover' : 'covers';
+    return `${listed} ${one ? "isn't" : "aren't"} assigned to anyone, so ${who} ${covers} ${cost}. ` +
+        `Edit the expense to choose who had ${one ? 'it' : 'them'}.`;
 };

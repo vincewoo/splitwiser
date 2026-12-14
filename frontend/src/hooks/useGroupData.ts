@@ -31,6 +31,8 @@ export interface GroupExpense {
     kind?: ExpenseKind;
     notes?: string | null;
     receipt_image_path?: string | null;
+    /** An itemized expense saved with lines nobody had; their cost sits on the payer. */
+    has_unknown_assignments?: boolean;
 }
 
 interface GroupData {

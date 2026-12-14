@@ -93,7 +93,13 @@ const ExpenseRow: React.FC<{
                     >
                         {expense.description}
                     </span>
-                    {expense.split_type === 'ITEMIZED' && (
+                    {expense.has_unknown_assignments ? (
+                        // Outranks the plain "itemized" pill: this one asks
+                        // for something to be done.
+                        <TagPill tone="negative" className="flex-none">
+                            unassigned<span className="sr-only"> items</span>
+                        </TagPill>
+                    ) : expense.split_type === 'ITEMIZED' && (
                         <TagPill tone="outline" className="flex-none">
                             itemized
                         </TagPill>
