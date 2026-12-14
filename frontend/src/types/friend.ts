@@ -44,6 +44,8 @@ export interface FriendExpenseWithSplits {
         user_name: string;
     }>;
     split_type: string;
+    /** An itemized expense saved with a line nobody had; see UnassignedPill. */
+    has_unknown_assignments?: boolean;
     items?: Array<{
         id: number;
         expense_id: number;

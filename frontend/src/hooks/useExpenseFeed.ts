@@ -15,6 +15,8 @@ export interface FeedExpense {
     icon?: string | null;
     is_settlement?: boolean;
     kind?: ExpenseKind;
+    /** An itemized expense saved with a line nobody had; see UnassignedPill. */
+    has_unknown_assignments?: boolean;
 }
 
 /**

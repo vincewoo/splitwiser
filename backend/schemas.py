@@ -219,6 +219,10 @@ class Expense(BaseModel):
     class Config:
         from_attributes = True
 
+class ExpenseListItem(Expense):
+    """An expense in the activity feed: no splits, but flagged when incomplete."""
+    has_unknown_assignments: bool = False  # An itemized line nobody had; see utils/unassigned.py
+
 class ExpenseSplitDetail(BaseModel):
     id: int
     expense_id: int

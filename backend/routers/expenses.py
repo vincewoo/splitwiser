@@ -16,6 +16,7 @@ from dependencies import get_current_user
 from utils.currency import fetch_historical_exchange_rate, get_exchange_rate_for_expense
 from utils.dates import normalize_date
 from utils.splits import calculate_itemized_splits, calculate_itemized_splits_with_expense_guests
+from utils.unassigned import expense_ids_with_unassigned_items
 from utils.validation import (
     get_group_or_404,
     validate_expense_participants,
@@ -347,7 +348,7 @@ def create_expense(
     return db_expense
 
 
-@router.get("/expenses", response_model=list[schemas.Expense])
+@router.get("/expenses", response_model=list[schemas.ExpenseListItem])
 def read_expenses(
     current_user: Annotated[models.User, Depends(get_current_user)], 
     db: Session = Depends(get_db)
@@ -369,7 +370,13 @@ def read_expenses(
         (models.Expense.id.in_(subquery))
     ).all()
 
-    return expenses
+    flagged = expense_ids_with_unassigned_items(db, expenses)
+    return [
+        schemas.ExpenseListItem.model_validate(expense).model_copy(
+            update={"has_unknown_assignments": expense.id in flagged}
+        )
+        for expense in expenses
+    ]
 
 
 @router.get("/expenses/{expense_id}", response_model=schemas.ExpenseWithSplits)
@@ -1048,36 +1055,8 @@ def get_group_expenses(
 
     expense_ids = [e.id for e in expenses]
 
-    # For ITEMIZED expenses, check which ones have items with no assignments (incomplete)
-    itemized_expense_ids = [e.id for e in expenses if e.split_type == "ITEMIZED"]
-    expenses_with_unassigned = set()
-
-    if itemized_expense_ids:
-        # Get all non-tax/tip items for itemized expenses
-        items = db.query(models.ExpenseItem).filter(
-            models.ExpenseItem.expense_id.in_(itemized_expense_ids),
-            models.ExpenseItem.is_tax_tip == False
-        ).all()
-
-        if items:
-            item_ids = [i.id for i in items]
-
-            # Get all assignments for these items
-            all_assignments = db.query(models.ExpenseItemAssignment).filter(
-                models.ExpenseItemAssignment.expense_item_id.in_(item_ids)
-            ).all()
-
-            # Group assignments by item_id
-            assignments_by_item = {}
-            for assignment in all_assignments:
-                if assignment.expense_item_id not in assignments_by_item:
-                    assignments_by_item[assignment.expense_item_id] = []
-                assignments_by_item[assignment.expense_item_id].append(assignment)
-
-            # Check which items have no assignments
-            for item in items:
-                if item.id not in assignments_by_item or len(assignments_by_item[item.id]) == 0:
-                    expenses_with_unassigned.add(item.expense_id)
+    # Itemized expenses saved with a line nobody had; the list flags them.
+    expenses_with_unassigned = expense_ids_with_unassigned_items(db, expenses)
 
     # 2. Fetch all splits for these expenses
     all_splits = db.query(models.ExpenseSplit).filter(

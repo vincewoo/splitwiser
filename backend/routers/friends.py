@@ -14,6 +14,7 @@ from database import get_db
 from dependencies import get_current_user
 from utils.balances import ledger_sign
 from utils.email import send_friend_request_email
+from utils.unassigned import has_unassigned_line
 from utils.validation import get_user_by_email
 
 router = APIRouter(prefix="/friends", tags=["friends"])
@@ -664,6 +665,9 @@ def get_friend_expenses(
             splits=splits_with_names,
             split_type=split_type,
             items=items_data,
+            has_unknown_assignments=split_type == "ITEMIZED" and has_unassigned_line(
+                (item.is_tax_tip, len(item.assignments)) for item in items_data
+            ),
             icon=expense.icon,
             receipt_image_path=expense.receipt_image_path,
             notes=expense.notes,

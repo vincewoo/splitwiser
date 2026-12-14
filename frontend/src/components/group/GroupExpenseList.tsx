@@ -4,6 +4,7 @@ import { formatDate } from '../../utils/formatters';
 import { expenseImpact, impactLabel } from '../../utils/expenseImpact';
 import { expenseKind, fallbackIcon } from '../../utils/expenseKind';
 import type { GroupExpense } from '../../hooks/useGroupData';
+import UnassignedPill from '../expense/UnassignedPill';
 
 export interface GroupExpenseListProps {
     expenses: GroupExpense[];
@@ -96,9 +97,7 @@ const ExpenseRow: React.FC<{
                     {expense.has_unknown_assignments ? (
                         // Outranks the plain "itemized" pill: this one asks
                         // for something to be done.
-                        <TagPill tone="negative" className="flex-none">
-                            unassigned<span className="sr-only"> items</span>
-                        </TagPill>
+                        <UnassignedPill />
                     ) : expense.split_type === 'ITEMIZED' && (
                         <TagPill tone="outline" className="flex-none">
                             itemized

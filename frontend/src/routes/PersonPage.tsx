@@ -12,6 +12,7 @@ import {
 } from '../components/ui';
 import AddExpenseModal from '../AddExpenseModal';
 import OpenExpenseModal from '../components/OpenExpenseModal';
+import UnassignedPill from '../components/expense/UnassignedPill';
 import SettleUpModal from '../SettleUpModal';
 import { useAuth } from '../AuthContext';
 import { useAppData } from '../contexts/AppDataContext';
@@ -301,6 +302,7 @@ const PersonPage: React.FC = () => {
                                                     direct
                                                 </TagPill>
                                             )}
+                                            {expense.has_unknown_assignments && <UnassignedPill />}
                                         </div>
                                         <div className="text-xs text-sw-dim truncate">
                                             {payerName(expense)}

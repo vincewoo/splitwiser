@@ -42,6 +42,7 @@ Splitwiser is a Splitwise clone for expense splitting among friends and groups. 
 - `backend/utils/csv_export.py` - Sectioned CSV rendering, with the spreadsheet-formula guard and cents/decimal columns
 - `backend/utils/summary_cache.py` - Bounded in-memory TTL cache for public summary
 - `backend/utils/tabs.py` - Tab share computation (orphan spreading, proportional tax/tip)
+- `backend/utils/unassigned.py` - The one definition of an itemized line nobody had, behind `has_unknown_assignments` on the group list, `GET /expenses` and a person's expenses; the client shows it as `components/expense/UnassignedPill`
 
 **Receipt Scanning:**
 - `backend/ocr/llm_service.py` - LLM vision-based receipt parsing (image or PDF) with structured output

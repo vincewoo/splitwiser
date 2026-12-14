@@ -12,6 +12,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import {
+    befriend,
     createGroup,
     createUser,
     getGroupBalances,
@@ -26,6 +27,7 @@ type SplitChoice = 'Equal' | 'Exact' | 'Percent' | 'Shares' | 'By item';
 
 interface Table {
     me: SeededUser;
+    carol: SeededUser;
     groupId: number;
 }
 
@@ -35,7 +37,7 @@ async function sitDown(_page: Page, signIn: (u: SeededUser, path?: string) => Pr
     const carol = await createUser('Carol');
     const group = await createGroup(me, 'Flat', { members: [carol], guests: ['Bob'] });
     await signIn(me, `/groups/${group.id}`);
-    return { me, groupId: group.id };
+    return { me, carol, groupId: group.id };
 }
 
 /** Open New expense with everyone in, and the split type chosen. */
@@ -278,6 +280,14 @@ test.describe('Split types', () => {
             await expect(page.getByText("Some items aren't assigned to anyone, so the payer covers them.")).toBeVisible();
             await usable();
         }
+
+        // ...so do Activity and the person page for Carol, who was on it...
+        await page.goto('/activity');
+        await expect(page.getByRole('button', { name: /Bar.*unassigned items/ }).first()).toBeVisible();
+        await befriend(table.me, table.carol);
+        await page.goto(`/friends/${table.carol.id}`);
+        await expect(page.getByRole('button', { name: /Bar.*unassigned items/ }).first()).toBeVisible();
+        await usable();
 
         // ...and the details name the line and who is carrying it.
         const details = await openExpenseDetails(page, 'Bar');

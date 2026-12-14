@@ -3,6 +3,7 @@ import { IconTile, Money } from './ui';
 import { formatDate } from '../utils/formatters';
 import { fallbackIcon, isSettlement } from '../utils/expenseKind';
 import type { FeedExpense } from '../hooks/useExpenseFeed';
+import UnassignedPill from './expense/UnassignedPill';
 
 export interface ExpenseFeedRowProps {
     expense: FeedExpense;
@@ -37,10 +38,13 @@ const ExpenseFeedRow: React.FC<ExpenseFeedRowProps> = ({
                 {expense.icon || fallbackIcon(expense)}
             </IconTile>
             <div className="flex-1 min-w-0">
-                <div
-                    className={`${small ? 'text-[13.5px]' : 'text-sm'} font-medium truncate`}
-                >
-                    {expense.description}
+                <div className="flex items-center gap-1.5 min-w-0">
+                    <span
+                        className={`${small ? 'text-[13.5px]' : 'text-sm'} font-medium truncate`}
+                    >
+                        {expense.description}
+                    </span>
+                    {expense.has_unknown_assignments && <UnassignedPill />}
                 </div>
                 <div
                     className={`${small ? 'text-[11.5px]' : 'text-xs'} text-sw-dim truncate`}

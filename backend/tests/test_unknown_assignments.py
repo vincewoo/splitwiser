@@ -8,6 +8,9 @@ has no assignment.
 """
 from datetime import date
 
+import models
+from auth import get_password_hash
+
 
 def _itemized(user_id, group_id, description, items, amount):
     return {
@@ -54,3 +57,28 @@ def test_flags_only_expenses_with_a_line_nobody_had(client, auth_headers, test_u
     listed = client.get(f"/groups/{group_id}/expenses", headers=auth_headers).json()
     flags = {e["description"]: e["has_unknown_assignments"] for e in listed}
     assert flags == {"Bar": True, "Diner": False, "Rent": False}
+
+
+def test_activity_feed_and_person_page_carry_the_flag(client, auth_headers, test_user, db_session):
+    friend = models.User(email="carol@example.com", hashed_password=get_password_hash("pw"), full_name="Carol")
+    db_session.add(friend)
+    db_session.commit()
+    client.post("/friends/", headers=auth_headers, json={"email": friend.email})
+    me = test_user.id
+
+    def direct(description, items, amount):
+        payload = _itemized(me, None, description, items, amount)
+        payload["splits"] = [
+            {"user_id": me, "amount_owed": amount // 2, "is_guest": False},
+            {"user_id": friend.id, "amount_owed": amount - amount // 2, "is_guest": False},
+        ]
+        assert client.post("/expenses/", headers=auth_headers, json=payload).status_code == 200
+
+    direct("Bar", [_line("Nachos", 1200), _line("Beer", 800, friend.id)], 2000)
+    direct("Diner", [_line("Burger", 1500, me), _line("Salad", 1000, friend.id), _line("Tip", 300, is_tax_tip=True)], 2800)
+
+    feed = client.get("/expenses", headers=auth_headers).json()
+    assert {e["description"]: e["has_unknown_assignments"] for e in feed} == {"Bar": True, "Diner": False}
+
+    person = client.get(f"/friends/{friend.id}/expenses", headers=auth_headers).json()
+    assert {e["description"]: e["has_unknown_assignments"] for e in person} == {"Bar": True, "Diner": False}
