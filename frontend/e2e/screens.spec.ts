@@ -95,11 +95,11 @@ test.describe('Every screen is usable', () => {
         });
     }
 
-    test('expense details read as words, not codes @known-issue', async ({ page, signIn, usable }) => {
+    test('expense details read as words, not codes', async ({ page, signIn, usable }) => {
         const world = await livedInAccount();
         await signIn(world.me, '/');
         await openExpenseDetails(page, 'Cabin');
-        knownIssue('The details dialog shows "Split type EQUAL"; the desktop pane already says "Split equally"');
+        await expect(page.getByRole('dialog', { name: 'Expense details' }).getByText('Equally')).toBeVisible();
         await usable();
     });
 

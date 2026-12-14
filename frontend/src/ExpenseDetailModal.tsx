@@ -50,7 +50,7 @@ import {
 import type { Friend } from './types/friend';
 import { expenseKind, isIncome } from './utils/expenseKind';
 import type { ExpenseKind } from './utils/expenseKind';
-import { formatMoney, formatDate, formatItemPercent } from './utils/formatters';
+import { formatMoney, formatDate, formatItemPercent, splitMethodLabel } from './utils/formatters';
 import { CURRENCIES } from './utils/currencyHelpers';
 import { expensesApi } from './services/api';
 import { offlineExpensesApi } from './services/offlineApi';
@@ -1185,8 +1185,8 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
                                             <span className="text-sw-text">{getPayerName()}</span>
                                         </div>
                                         <div className="flex justify-between items-center gap-3 text-[12.5px]">
-                                            <span className="text-sw-muted">Split type</span>
-                                            <TagPill tone="neutral">{expense.split_type}</TagPill>
+                                            <span className="text-sw-muted">{income ? 'Shared' : 'Split'}</span>
+                                            <TagPill tone="neutral">{splitMethodLabel(expense.split_type)}</TagPill>
                                         </div>
                                         {groupDefaultCurrency && expense.currency !== groupDefaultCurrency && expense.exchange_rate && (
                                             <div className="flex justify-between gap-3 text-[12.5px]">

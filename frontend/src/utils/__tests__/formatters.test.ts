@@ -3,6 +3,8 @@ import { describe, it, expect } from 'vitest';
 import {
     formatMoney,
     formatDate,
+    splitTypeLabel,
+    splitMethodLabel,
     formatDateForInput,
     formatItemPercent,
     getUserDisplayName,
@@ -129,5 +131,38 @@ describe('getUserDisplayName', () => {
 
     it('renders other users by name', () => {
         expect(getUserDisplayName(6, 'Bob', 5)).toBe('Bob');
+    });
+});
+
+describe('splitTypeLabel', () => {
+    it('reads each split type as words', () => {
+        expect(splitTypeLabel('EQUAL')).toBe('Split equally');
+        expect(splitTypeLabel('EXACT')).toBe('Split by exact amounts');
+        expect(splitTypeLabel('PERCENTAGE')).toBe('Split by percentage');
+        expect(splitTypeLabel('SHARES')).toBe('Split by shares');
+        expect(splitTypeLabel('ITEMIZED')).toBe('Split by items');
+    });
+
+    it('says shared for money received', () => {
+        expect(splitTypeLabel('EQUAL', true)).toBe('Shared equally');
+        expect(splitTypeLabel('SHARES', true)).toBe('Shared by shares');
+    });
+
+    it('falls back to equal when missing, and to a plain word when unknown', () => {
+        expect(splitTypeLabel(undefined)).toBe('Split equally');
+        expect(splitTypeLabel('SOMETHING_NEW')).toBe('Split');
+        expect(splitTypeLabel('SOMETHING_NEW', true)).toBe('Shared');
+    });
+});
+
+describe('splitMethodLabel', () => {
+    it('gives the method alone, capitalised', () => {
+        expect(splitMethodLabel('EQUAL')).toBe('Equally');
+        expect(splitMethodLabel('EXACT')).toBe('By exact amounts');
+        expect(splitMethodLabel('ITEMIZED')).toBe('By items');
+    });
+
+    it('never shows the raw code for an unknown type', () => {
+        expect(splitMethodLabel('SOMETHING_NEW')).toBe('Custom');
     });
 });
