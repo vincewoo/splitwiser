@@ -154,3 +154,32 @@ export async function getTab(host: SeededUser, tabId: number): Promise<Omit<Seed
 }> {
     return call('GET', `/tabs/${tabId}`, undefined, host.accessToken);
 }
+
+export interface GroupBalance {
+    user_id: number;
+    is_guest: boolean;
+    full_name: string;
+    /** Cents; positive is owed to them, negative is what they owe. */
+    amount: number;
+    currency: string;
+}
+
+/** Each person's standing in a group, keyed by display name, in cents. */
+export async function getGroupBalances(user: SeededUser, groupId: number): Promise<Record<string, number>> {
+    const rows = await call<GroupBalance[]>('GET', `/groups/${groupId}/balances`, undefined, user.accessToken);
+    return Object.fromEntries(rows.map(r => [r.full_name, Math.round(r.amount)]));
+}
+
+export interface StoredExpense {
+    id: number;
+    description: string;
+    amount: number;
+    split_type: string;
+    splits: { user_id: number; is_guest: boolean; amount_owed: number; user_name?: string }[];
+    items?: { description: string; price: number; is_tax_tip: boolean }[];
+}
+
+/** The group's expenses as stored, newest first. */
+export async function getGroupExpenses(user: SeededUser, groupId: number): Promise<StoredExpense[]> {
+    return call<StoredExpense[]>('GET', `/groups/${groupId}/expenses`, undefined, user.accessToken);
+}
