@@ -226,8 +226,7 @@ test.describe('Split types', () => {
         await usable();
     });
 
-    test('By item: a line nobody has is caught before saving @known-issue', async ({ page, signIn }) => {
-        knownIssue('Saving with an item nobody had goes through without a word; its cost falls on the payer unseen');
+    test('By item: a line nobody had is caught before saving, and going back keeps everything', async ({ page, signIn, usable }) => {
         const table = await sitDown(page, signIn, 'Mia Orphan');
         const dialog = await startExpense(page, { description: 'Bar', split: 'By item' });
         await addItem(page, dialog, 'Nachos', '12');
@@ -235,9 +234,64 @@ test.describe('Split types', () => {
         await assign(dialog, 'Beer', ['Carol']);
         await dialog.getByRole('button', { name: 'Save' }).click();
 
-        // However it is put, the form stays open and nothing is saved yet.
-        await expect(dialog).toBeVisible({ timeout: 2000 });
+        // Names the line, its price, and who would end up paying for it.
+        const confirm = page.getByRole('alertdialog', { name: 'Nobody had Nachos' });
+        await expect(confirm).toContainText("Nachos ($12.00) isn't assigned to anyone, so you would cover it.");
+        await usable();
         expect(await getGroupExpenses(table.me, table.groupId)).toEqual([]);
+
+        // Going back leaves the form as it was, ready to assign the line.
+        await confirm.getByRole('button', { name: 'Go back' }).click();
+        await expect(confirm).toBeHidden();
+        await expect(itemCard(dialog, 'Beer').getByRole('button', { name: 'Carol', exact: true })).toHaveAttribute('aria-pressed', 'true');
+        await assign(dialog, 'Nachos', ['Bob']);
+        await save(dialog);
+
+        const { shares } = await storedShares(table);
+        expect(shares).toMatchObject({ Carol: 800, Bob: 1200 });
+    });
+
+    test('By item: a line nobody had can still be saved knowingly, on the payer', async ({ page, signIn }) => {
+        const table = await sitDown(page, signIn, 'Mia Covers');
+        const dialog = await startExpense(page, { description: 'Bar', split: 'By item' });
+        await addItem(page, dialog, 'Nachos', '12');
+        await addItem(page, dialog, 'Beer', '8');
+        await assign(dialog, 'Beer', ['Carol']);
+        await dialog.getByRole('button', { name: 'Save' }).click();
+        await page.getByRole('alertdialog', { name: 'Nobody had Nachos' })
+            .getByRole('button', { name: 'Save anyway' }).click();
+        await expect(dialog).toBeHidden();
+
+        // Carol owes her beer; the nachos stay with the payer, as the confirm said.
+        expect(await getGroupBalances(table.me, table.groupId)).toMatchObject({
+            'Mia Covers': 800, Carol: -800,
+        });
+    });
+
+    test('the editor asks too, before saving an itemized expense with a line nobody had', async ({ page, signIn }) => {
+        const table = await sitDown(page, signIn, 'Mia Edits');
+        const dialog = await startExpense(page, { description: 'Pub', split: 'By item' });
+        await addItem(page, dialog, 'Pie', '14');
+        await addItem(page, dialog, 'Cider', '6');
+        await assign(dialog, 'Pie', ['You']);
+        await assign(dialog, 'Cider', ['Carol']);
+        await save(dialog);
+
+        // Take Carol off the cider, leaving it on nobody.
+        const details = await openExpenseDetails(page, 'Pub');
+        await details.getByRole('button', { name: 'Edit', exact: true }).click();
+        const editor = page.getByRole('dialog', { name: 'Edit expense' });
+        const carol = itemCard(editor, 'Cider').getByRole('button', { name: 'Carol', exact: true });
+        await carol.click();
+        await expect(carol).toHaveAttribute('aria-pressed', 'false');
+        await editor.getByRole('button', { name: 'Save' }).click();
+
+        const confirm = page.getByRole('alertdialog', { name: 'Nobody had Cider' });
+        await expect(confirm).toContainText("Cider ($6.00) isn't assigned to anyone");
+        await confirm.getByRole('button', { name: 'Go back' }).click();
+        await expect(editor).toBeVisible();
+        const { shares } = await storedShares(table);
+        expect(shares).toMatchObject({ Carol: 600 });
     });
 
     test('an Exact split opens in the editor as it was saved, and edits re-split it', async ({ page, signIn }) => {

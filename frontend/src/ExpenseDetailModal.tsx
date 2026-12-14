@@ -35,6 +35,7 @@ import {
     calculatePersonItemBreakdown
 } from './utils/expenseCalculations';
 import type { SplitResult } from './utils/expenseCalculations';
+import { getUnassignedItemsWarning } from './utils/unassignedItems';
 import { getExactTotalAdjustment } from './utils/exactTotalAdjustment';
 import {
     extractParticipantKeysFromExpense,
@@ -371,6 +372,15 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
         return getParticipantNameUtil(p, currentUserId);
     };
 
+    /** The payer as the editor names them ("You", or a name); null if unknown. */
+    const payerDisplayName = (): string | null => {
+        if (!payerIsGuest && payerId === currentUserId) return 'You';
+        const payer = getAllParticipants().find(
+            p => !p.isExpenseGuest && !!p.isGuest === payerIsGuest && p.id === payerId,
+        );
+        return payer ? getParticipantName(payer) : null;
+    };
+
     const trimmedGuestName = newGuestName.trim();
     const guestNameTaken = [
         ...(expense?.expense_guests ?? []).map(g => g.name),
@@ -518,7 +528,11 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
      * re-read from the amount field so the adjust-total confirm can save the
      * summed figure in the same tap that accepts it.
      */
-    const submitUpdate = async (totalAmountCents: number, splits: SplitResult[]) => {
+    const submitUpdate = async (
+        totalAmountCents: number,
+        splits: SplitResult[],
+        opts: { acceptUnassigned?: boolean } = {},
+    ) => {
         // The last stop before every save path (plain, itemized, and the
         // adopt-the-sum confirm), so none of them can store a $0.00 entry.
         const savedTotal = splitType === 'ITEMIZED'
@@ -537,6 +551,32 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
                 type: 'error'
             });
             return;
+        }
+
+        // A line nobody had is not split at all, so its cost stays with the
+        // payer. Say so and let them choose, rather than saving it silently.
+        if (!opts.acceptUnassigned) {
+            const unassigned = getUnassignedItemsWarning(
+                splitType,
+                itemizedExpense.itemizedItems,
+                currency,
+                payerDisplayName(),
+            );
+            if (unassigned) {
+                setAlertDialog({
+                    isOpen: true,
+                    title: unassigned.title,
+                    message: unassigned.message,
+                    type: 'confirm',
+                    destructive: false,
+                    confirmText: unassigned.confirmText,
+                    cancelText: unassigned.cancelText,
+                    onConfirm: () => {
+                        void submitUpdate(totalAmountCents, splits, { acceptUnassigned: true });
+                    },
+                });
+                return;
+            }
         }
 
         const payload: ExpensePayload = {

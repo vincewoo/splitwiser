@@ -29,6 +29,7 @@ import {
     calculateItemizedTotal
 } from './utils/expenseCalculations';
 import type { SplitResult } from './utils/expenseCalculations';
+import { getUnassignedItemsWarning } from './utils/unassignedItems';
 import { getExactTotalAdjustment } from './utils/exactTotalAdjustment';
 import {
     assembleItemizedPayload,
@@ -414,12 +415,28 @@ const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
         return getParticipantNameUtil(p, user?.id);
     };
 
+    /** The payer as the form names them ("You", or a name); null if unknown. */
+    const payerDisplayName = (): string | null => {
+        if (payerIsExpenseGuest) {
+            return expenseGuests.find(g => g.temp_id === payerTempGuestId)?.name ?? null;
+        }
+        if (!payerIsGuest && payerId === user?.id) return 'You';
+        const payer = getAllParticipants().find(
+            p => !p.isExpenseGuest && !!p.isGuest === payerIsGuest && p.id === payerId,
+        );
+        return payer ? getParticipantName(payer) : null;
+    };
+
     /**
      * The save itself, past validation. The total is a parameter rather than
      * re-read from the amount field so the adjust-total confirm can save the
      * summed figure in the same tap that accepts it.
      */
-    const submitExpense = async (totalAmountCents: number, splits: SplitResult[]) => {
+    const submitExpense = async (
+        totalAmountCents: number,
+        splits: SplitResult[],
+        opts: { acceptUnassigned?: boolean } = {},
+    ) => {
         // The last stop before every save path (plain, itemized, and the
         // adopt-the-sum confirm), so none of them can store a $0.00 entry.
         const savedTotal = splitType === 'ITEMIZED'
@@ -438,6 +455,32 @@ const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                 type: 'error'
             });
             return;
+        }
+
+        // A line nobody had is not split at all, so its cost stays with the
+        // payer. Say so and let them choose, rather than saving it silently.
+        if (!opts.acceptUnassigned) {
+            const unassigned = getUnassignedItemsWarning(
+                splitType,
+                itemizedExpense.itemizedItems,
+                currency,
+                payerDisplayName(),
+            );
+            if (unassigned) {
+                setAlertDialog({
+                    isOpen: true,
+                    title: unassigned.title,
+                    message: unassigned.message,
+                    type: 'confirm',
+                    destructive: false,
+                    confirmText: unassigned.confirmText,
+                    cancelText: unassigned.cancelText,
+                    onConfirm: () => {
+                        void submitExpense(totalAmountCents, splits, { acceptUnassigned: true });
+                    },
+                });
+                return;
+            }
         }
 
         // is_settlement mirrors kind for servers that predate the enum.
