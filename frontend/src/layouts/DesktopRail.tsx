@@ -170,12 +170,16 @@ const DesktopRail: React.FC<DesktopRailProps> = ({
                         <span className="text-[13px] truncate">{user?.full_name}</span>
                         <span className="sr-only">, your account</span>
                     </button>
+                    {/*
+                      * 28px hit areas around 16px icons: WCAG 2.2 asks for at
+                      * least 24px (axe: target-size), and these sit side by side.
+                      */}
                     <div className="ml-auto flex gap-0.5 text-sw-dim flex-none">
                         <button
                             type="button"
                             onClick={toggleTheme}
                             aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-                            className="p-0.5 rounded hover:text-sw-text focus-visible:outline-2 focus-visible:outline-sw-accent focus-visible:outline-offset-2"
+                            className="w-7 h-7 flex items-center justify-center rounded hover:text-sw-text hover:bg-sw-raise focus-visible:outline-2 focus-visible:outline-sw-accent focus-visible:outline-offset-2"
                         >
                             {isDark ? <Sun size={16} /> : <Moon size={16} />}
                         </button>
@@ -183,7 +187,7 @@ const DesktopRail: React.FC<DesktopRailProps> = ({
                             type="button"
                             onClick={onOpenProfile}
                             aria-label="Account settings"
-                            className="p-0.5 rounded hover:text-sw-text focus-visible:outline-2 focus-visible:outline-sw-accent focus-visible:outline-offset-2"
+                            className="w-7 h-7 flex items-center justify-center rounded hover:text-sw-text hover:bg-sw-raise focus-visible:outline-2 focus-visible:outline-sw-accent focus-visible:outline-offset-2"
                         >
                             <Gear size={16} />
                         </button>

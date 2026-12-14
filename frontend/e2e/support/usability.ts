@@ -11,15 +11,16 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 /**
- * Rules that already fail across the app, so they are tolerated (and reported
- * as an annotation on the test) instead of failing it. Anything *not* listed
- * here fails the build the first time it appears — same ratchet as the ESLint
- * warning ceiling in package.json. When one is fixed, delete its line.
+ * Rules that fail across the app and are tolerated (reported as an annotation
+ * on the test) instead of failing it. Anything *not* listed here fails the
+ * build the first time it appears — same ratchet as the ESLint warning ceiling
+ * in package.json.
+ *
+ * Empty: every critical or serious axe rule passes on every screen the suite
+ * visits. Add a line here only for a violation that cannot be fixed in the
+ * same change that introduces it, say why, and delete it when it is fixed.
  */
-export const KNOWN_AXE_VIOLATIONS: Record<string, string> = {
-    // Theme toggle and settings gear in the desktop rail are 20×20px.
-    'target-size': 'desktop rail icon buttons are 20px, under the 24px minimum',
-};
+export const KNOWN_AXE_VIOLATIONS: Record<string, string> = {};
 
 /**
  * Rules switched off outright, each a deliberate product decision rather than

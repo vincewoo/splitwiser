@@ -47,7 +47,8 @@ listening on those ports are reused, which makes repeated runs faster.
     `EQUAL`, and no `NaN`, `undefined` or `[object Object]` on screen.
   - **Accessibility.** axe-core (WCAG 2.2 A/AA plus best practice) finds no
     critical or serious violation that isn't already in
-    `KNOWN_AXE_VIOLATIONS`.
+    `KNOWN_AXE_VIOLATIONS` (currently empty). Every signed-in screen is also
+    checked in dark mode, which has its own palette.
 
 ## Layout of the suite
 
@@ -99,10 +100,11 @@ npm run e2e -- --grep @known-issue                          # the open list
 E2E_KNOWN_ISSUES=show npm run e2e -- --grep @known-issue    # where each fails
 ```
 
-Accessibility rules that already fail across the app work the same way, at
-the level of an axe rule: they are listed in `KNOWN_AXE_VIOLATIONS` in
-`support/usability.ts`. Anything not on that list fails the build, so new
-kinds of violation can't creep in. Delete a line once its rule is fixed.
+Accessibility rules work the same way, at the level of an axe rule: one that
+fails across the app and can't be fixed in the change that exposed it goes in
+`KNOWN_AXE_VIOLATIONS` in `support/usability.ts`, with the reason. The list
+is empty today, so any critical or serious violation fails the build. Delete a
+line once its rule is fixed.
 
 ## When a test fails
 
