@@ -128,6 +128,44 @@ export async function addEqualExpense(
     }, payer.accessToken);
 }
 
+/**
+ * An itemized expense paid by `payer`. Each line names who had it, by user;
+ * an empty list leaves the line on nobody (its cost stays with the payer).
+ * The stored splits are the lines' totals per person, payer included.
+ */
+export async function addItemizedExpense(
+    payer: SeededUser,
+    groupId: number | null,
+    description: string,
+    lines: { description: string; price: number; had: SeededUser[] }[],
+): Promise<{ id: number }> {
+    const owed = new Map<number, number>();
+    for (const line of lines) {
+        const people = line.had.length ? line.had : [payer];
+        const base = Math.floor(line.price / people.length);
+        people.forEach((p, i) => {
+            const share = base + (i < line.price - base * people.length ? 1 : 0);
+            owed.set(p.id, (owed.get(p.id) ?? 0) + share);
+        });
+    }
+    return call('POST', '/expenses', {
+        description,
+        amount: lines.reduce((sum, line) => sum + line.price, 0),
+        currency: 'USD',
+        date: new Date().toISOString().slice(0, 10),
+        payer_id: payer.id,
+        group_id: groupId,
+        split_type: 'ITEMIZED',
+        splits: [...owed].map(([user_id, amount_owed]) => ({ user_id, amount_owed })),
+        items: lines.map(line => ({
+            description: line.description,
+            price: line.price,
+            is_tax_tip: false,
+            assignments: line.had.map(p => ({ user_id: p.id, is_guest: false })),
+        })),
+    }, payer.accessToken);
+}
+
 export async function makeGroupPublic(owner: SeededUser, groupId: number): Promise<string> {
     const res = await call<{ share_link_id: string }>(
         'POST', `/groups/${groupId}/share`, undefined, owner.accessToken,

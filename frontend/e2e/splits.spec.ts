@@ -12,6 +12,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import {
+    addItemizedExpense,
     befriend,
     createGroup,
     createUser,
@@ -293,6 +294,33 @@ test.describe('Split types', () => {
         const details = await openExpenseDetails(page, 'Bar');
         await expect(details.getByRole('alert')).toHaveText(
             "Nachos ($12.00) isn't assigned to anyone, so you cover it. Edit the expense to choose who had it.",
+        );
+        await usable();
+    });
+
+    test('an itemized expense with no group is flagged on the group-less list too', async ({ page, signIn, usable }) => {
+        const me = await createUser('Mia Direct');
+        const carol = await createUser('Carol');
+        await befriend(me, carol);
+        await addItemizedExpense(me, null, 'Food truck', [
+            { description: 'Tacos', price: 900, had: [carol] },
+            { description: 'Churros', price: 450, had: [] },
+        ]);
+        await addItemizedExpense(me, null, 'Bakery', [
+            { description: 'Bread', price: 500, had: [me, carol] },
+        ]);
+
+        await signIn(me, '/groups/groupless');
+        await expect(page.getByRole('button', { name: /Food truck.*unassigned items/ })).toBeVisible();
+        // A complete one is left alone.
+        await expect(page.getByRole('button', { name: /Bakery/ })).toBeVisible();
+        await expect(page.getByRole('button', { name: /Bakery.*unassigned/ })).toHaveCount(0);
+        await usable();
+
+        await page.getByRole('button', { name: /Food truck/ }).click();
+        const details = page.getByRole('dialog', { name: 'Expense details' });
+        await expect(details.getByRole('alert')).toHaveText(
+            "Churros ($4.50) isn't assigned to anyone, so you cover it. Edit the expense to choose who had it.",
         );
         await usable();
     });
