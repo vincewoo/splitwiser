@@ -199,4 +199,18 @@ describe('work done offline', () => {
     expect(writes(calls).map((c) => c.path)).toEqual(['/groups', '/expenses']);
     expect(writes(calls)[1].body).toMatchObject({ group_id: 7 });
   });
+
+  it('sends changes in the order they were made, even within one millisecond', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000);
+    setOnline(false);
+    const made = Array.from({ length: 8 }, (_, i) => `Expense ${i}`);
+    for (const description of made) await queueOffline({ description });
+    let id = 100;
+    const calls = serve(({ method }) =>
+      method === 'POST' ? reply(200, { id: id++ }) : undefined);
+    setOnline(true);
+    await syncManager.sync();
+
+    expect(writes(calls).map((c) => (c.body as ExpensePayload).description)).toEqual(made);
+  });
 });

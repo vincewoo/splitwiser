@@ -107,10 +107,15 @@ class SyncManager {
       'id' | 'created_at' | 'retry_count' | 'status' | 'user_id'
     >
   ) {
+    // Sync replays the queue in this order, and a later change can depend on an
+    // earlier one (an expense on the group it's in). Two made within the same
+    // millisecond must not tie.
+    const latest = await db.pendingOperations.orderBy('created_at').last();
+
     const op: PendingOperation = {
       ...operation,
       id: crypto.randomUUID(),
-      created_at: Date.now(),
+      created_at: Math.max(Date.now(), (latest?.created_at ?? 0) + 1),
       retry_count: 0,
       status: 'pending',
       ...(this.userId !== null && { user_id: this.userId })
