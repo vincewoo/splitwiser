@@ -20,7 +20,7 @@ Non-registered users can participate in expenses and later claim their profiles.
 - Deleting a group moves its guests to group 0 (`models.DELETED_GROUP_ID`): the surviving expenses still name them, but SQLite may give the old group id to somebody else's new group
 - Guests can be payers or participants in expenses
 - Endpoint: `POST /groups/{group_id}/guests`
-- `DELETE /groups/{group_id}/guests/{guest_id}` removes a guest nobody has used yet. One who is on any expense or payment is refused with `409`, since the guest row is all those expenses have to name them by
+- `DELETE /groups/{group_id}/guests/{guest_id}` removes a guest nobody has used yet. One who is on any expense or payment is refused with `409`, since the guest row is all those expenses have to name them by. Deleted expenses don't count: the row is moved to group 0 rather than erased, and restoring one puts the guest back in the group
 
 **2. Guest Claiming**
 - Registered users can claim guest profiles to merge expense history

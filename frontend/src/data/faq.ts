@@ -91,7 +91,15 @@ export const FAQ_SECTIONS: FAQSection[] = [
                 answer: [
                     'Anyone in the group can edit or delete any of its expenses. An expense with no group can only be changed by the person who added it.',
                     '',
-                    'Everyone\'s balances update straight away. Deleting can\'t be undone, and Splitwiser doesn\'t keep a history of changes.',
+                    'Everyone\'s balances update straight away. The expense\'s History shows who added or changed it, and what each edit changed.',
+                ],
+            },
+            {
+                question: 'Can I get a deleted expense back?',
+                answer: [
+                    'Yes. Open "Deleted expenses" at the bottom of the group\'s expenses, or of Group-less expenses, and choose Restore. It comes back as it was, receipt included, and counts towards balances again.',
+                    '',
+                    'The list also shows who deleted each one and when. Anyone in the group can restore its expenses. One with no group can only be restored by the person who added it.',
                 ],
             },
             {
@@ -351,7 +359,7 @@ export const FAQ_SECTIONS: FAQSection[] = [
                 answer: [
                     'You can add expenses and create groups, and look at groups and balances you opened recently. An expense added offline shows up in lists and balances once it has been sent.',
                     '',
-                    'Wait until you\'re online to edit or delete expenses, scan receipts, use tabs, record payments or export a balance sheet.',
+                    'Wait until you\'re online to edit, delete or restore expenses, scan receipts, use tabs, record payments or export a balance sheet.',
                 ],
             },
             {

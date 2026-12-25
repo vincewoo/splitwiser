@@ -305,6 +305,22 @@ class TestGuests:
         shared = create(client, ann, body(ann, [], group_id=group["id"], splits=splits, description="Ann paid"))
         return paid, shared
 
+    def test_a_guest_removed_meanwhile_comes_back_with_the_expense(self, client, ann, gus, group):
+        headers, gid = auth_headers_for(ann), group["id"]
+        remove = f"/groups/{gid}/guests/{gus['id']}"
+        expenses = self._expenses(client, ann, gus, group)
+        assert client.delete(remove, headers=headers).status_code == 409
+        for expense_id in expenses:
+            ok(client.delete(f"/expenses/{expense_id}", headers=headers))
+        # Only deleted expenses name Gus now, and those don't hold anybody.
+        ok(client.delete(remove, headers=headers))
+        assert ok(client.get(f"/groups/{gid}", headers=headers))["guests"] == []
+
+        ok(client.post(f"/expenses/{expenses[0]}/restore", headers=headers))
+        assert [g["name"] for g in ok(client.get(f"/groups/{gid}", headers=headers))["guests"]] == ["Gus"]
+        balances = ok(client.get(f"/groups/{gid}/balances", headers=headers))
+        assert {b["full_name"]: b["amount"] for b in balances if b["amount"]} == {"Gus": 1500, "Ann": -1500}
+
     def test_a_guest_claimed_meanwhile_is_the_account_on_restore(self, client, ann, bob, gus, group):
         paid, _ = self._expenses(client, ann, gus, group)
         ok(client.delete(f"/expenses/{paid}", headers=auth_headers_for(ann)))
