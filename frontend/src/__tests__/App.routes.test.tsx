@@ -30,6 +30,7 @@ vi.mock('../Register', () => page('Register'));
 vi.mock('../ForgotPasswordPage', () => page('ForgotPassword'));
 vi.mock('../ResetPasswordPage', () => page('ResetPassword'));
 vi.mock('../VerifyEmailPage', () => page('VerifyEmail'));
+vi.mock('../ConfirmSignupPage', () => page('ConfirmSignup'));
 vi.mock('../routes/OverviewPage', () => page('Overview'));
 vi.mock('../routes/GroupsPage', () => page('Groups'));
 vi.mock('../routes/GroupPage', () => page('Group'));

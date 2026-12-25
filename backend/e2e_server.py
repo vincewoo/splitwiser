@@ -10,8 +10,9 @@ adjustments the pytest suite makes:
 * outbound calls stubbed: Frankfurter is made unreachable, so exchange rates
   take the static fallback every developer already gets offline, and receipt
   scanning returns a fixed bill instead of calling an LLM;
-* password reset links kept in memory instead of emailed, and handed to the test
-  that asked for one by ``GET /e2e/reset-link``. Every other email stays off.
+* sign-up and password reset links kept in memory instead of emailed, and handed
+  to the test that asked for one by ``GET /e2e/signup-link`` and
+  ``GET /e2e/reset-link``. Every other email stays off.
 
 Never run this against a real database: it deletes the file it is given.
 
@@ -68,6 +69,7 @@ def main() -> None:
     )
     database.SessionLocal.configure(bind=database.engine)
 
+    import routers.auth
     import routers.ocr
     import routers.password_recovery
     import utils.currency
@@ -135,6 +137,19 @@ def main() -> None:
     @app.get("/e2e/reset-link")
     def reset_link(email: str):
         return {"path": f"/reset-password/{reset_tokens[email]}"}
+
+    signup_tokens: dict[str, str] = {}
+
+    async def keep_signup_token(to_email: str, token: str):
+        signup_tokens[to_email] = token
+        return True
+
+    routers.auth.is_email_configured = lambda: True
+    routers.auth.send_signup_confirmation_email = keep_signup_token
+
+    @app.get("/e2e/signup-link")
+    def signup_link(email: str):
+        return {"path": f"/confirm-signup/{signup_tokens[email.lower()]}"}
 
     uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
 

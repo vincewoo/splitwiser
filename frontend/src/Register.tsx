@@ -3,6 +3,8 @@ import { Link, useLocation } from 'react-router-dom';
 import { usePageTitle } from './hooks/usePageTitle';
 import { getApiUrl } from './api';
 import { GoogleSignInButton } from './components/auth/GoogleSignInButton';
+import { ConfirmEmailNotice } from './components/auth/ConfirmEmailNotice';
+import { startSession } from './utils/startSession';
 import AuthCard, { PasswordToggle } from './layouts/AuthCard';
 import { Button, Field, Notice } from './components/ui';
 
@@ -13,6 +15,7 @@ const Register = () => {
   const [fullName, setFullName] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [needsConfirming, setNeedsConfirming] = useState(false);
   const location = useLocation();
 
   // Set dynamic page title
@@ -31,14 +34,7 @@ const Register = () => {
     refresh_token: string;
     claimed_group_id?: number;
   }) => {
-    localStorage.setItem('token', response.access_token);
-    localStorage.setItem('refreshToken', response.refresh_token);
-
-    if (response.claimed_group_id) {
-      window.location.href = `/groups/${response.claimed_group_id}`;
-    } else {
-      window.location.href = '/';
-    }
+    startSession(response, response.claimed_group_id ? `/groups/${response.claimed_group_id}` : '/');
   };
 
   const handleGoogleError = (errorMessage: string) => {
@@ -70,13 +66,11 @@ const Register = () => {
       if (!response.ok) {
         throw new Error(data.detail || 'Registration failed');
       }
-      localStorage.setItem('token', data.access_token);
-      localStorage.setItem('refreshToken', data.refresh_token);
-
-      if (data.claimed_group_id) {
-        window.location.href = `/groups/${data.claimed_group_id}`;
+      // A server that cannot send email opens the account straight away.
+      if (data.verification_required) {
+        setNeedsConfirming(true);
       } else {
-        window.location.href = '/';
+        startSession(data, data.claimed_group_id ? `/groups/${data.claimed_group_id}` : '/');
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Registration failed. Please try again.');
@@ -84,6 +78,17 @@ const Register = () => {
       setIsLoading(false);
     }
   };
+
+  if (needsConfirming) {
+    return (
+      <ConfirmEmailNotice
+        email={email}
+        password={password}
+        returnTo="/"
+        onBack={() => setNeedsConfirming(false)}
+      />
+    );
+  }
 
   return (
     <AuthCard title="Register" centered>

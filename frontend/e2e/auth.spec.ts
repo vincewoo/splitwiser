@@ -1,20 +1,58 @@
-import { createUser, getResetPath } from './support/api';
+import { createUser, getResetPath, getSignupPath } from './support/api';
 import { expect, test } from './support/fixtures';
 
 test.describe('Signing up and in', () => {
-    test('a new person can register and lands on a usable home screen', async ({ page, usable }) => {
+    test('a new person confirms their email and lands on a usable home screen', async ({ page, usable }) => {
+        const email = `riley.${Date.now()}.${test.info().project.name}@example.com`;
         await page.goto('/register');
         await usable();
 
         await page.getByLabel('Full name').fill('Riley Newcomer');
-        await page.getByLabel('Email address').fill(`riley.${Date.now()}@example.com`);
+        await page.getByLabel('Email address').fill(email);
         await page.getByLabel('Password', { exact: true }).fill('correct-horse-9');
         await page.getByRole('button', { name: 'Register' }).click();
+        await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+        await usable();
+
+        await page.goto(await getSignupPath(email));
+        await usable();
+        await page.getByRole('button', { name: 'Confirm and sign in' }).click();
 
         await expect(page).toHaveURL('/');
         await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
         await expect(page.getByText(/add an expense to get started|tap \+ to add an expense/)).toBeVisible();
         await usable();
+    });
+
+    test('somebody who confirms on another device carries on where they signed up', async ({ page, browser, pageHealth }) => {
+        // The browser logs the 403 for signing in too early; that one is expected.
+        pageHealth.allowConsoleError(/403/);
+        const email = `quinn.${Date.now()}.${test.info().project.name}@example.com`;
+        await page.goto('/register');
+        await page.getByLabel('Full name').fill('Quinn Elsewhere');
+        await page.getByLabel('Email address').fill(email);
+        await page.getByLabel('Password', { exact: true }).fill('correct-horse-9');
+        await page.getByRole('button', { name: 'Register' }).click();
+
+        // Leaving and signing in instead leads back to the same place.
+        await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+        await page.goto('/login');
+        await page.getByLabel('Email address').fill(email);
+        await page.getByLabel('Password', { exact: true }).fill('correct-horse-9');
+        await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+        await page.getByRole('button', { name: "I've confirmed my email" }).click();
+        await expect(page.getByText(/isn't confirmed yet/)).toBeVisible();
+        await page.getByRole('button', { name: 'Send another link' }).click();
+        await expect(page.getByText('We sent another link.')).toBeVisible();
+
+        const phone = await browser.newPage();
+        await phone.goto(new URL(await getSignupPath(email), page.url()).href);
+        await phone.getByRole('button', { name: 'Confirm and sign in' }).click();
+        await expect(phone.getByRole('navigation', { name: 'Primary' })).toBeVisible();
+        await phone.close();
+
+        await page.getByRole('button', { name: "I've confirmed my email" }).click();
+        await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
     });
 
     test('an existing user can sign in with email and password', async ({ page }) => {

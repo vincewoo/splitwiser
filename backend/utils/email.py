@@ -12,7 +12,11 @@ logger = logging.getLogger(__name__)
 BREVO_API_KEY = os.getenv("BREVO_API_KEY")  # Your Brevo API key
 FROM_EMAIL = os.getenv("FROM_EMAIL")  # Verified sender email in Brevo
 FROM_NAME = os.getenv("FROM_NAME", "Splitwiser")
-FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
+# Nobody can sign up if these links point nowhere, so a deployment that only
+# names itself in CLIENT_URL (see fly.toml) still gets working ones.
+FRONTEND_URL = (
+    os.getenv("FRONTEND_URL") or os.getenv("CLIENT_URL") or "http://localhost:5173"
+).rstrip("/")
 
 # Brevo API endpoint
 BREVO_API_URL = "https://api.brevo.com/v3/smtp/email"
@@ -251,6 +255,82 @@ This is an automated message from Splitwiser.
     """
 
     return await send_email(new_email, subject, html_content, text_content)
+
+
+async def send_signup_confirmation_email(to_email: str, token: str) -> bool:
+    """
+    Send the link that finishes a sign-up.
+
+    Anyone can have this sent to anyone, so it repeats nothing they typed: a
+    name in the greeting would let a stranger put their own words in it.
+
+    Args:
+        to_email: The address that was signed up
+        token: Sign-up token (not hashed)
+
+    Returns:
+        bool: True if email sent successfully
+    """
+    confirm_link = f"{FRONTEND_URL}/confirm-signup/{token}"
+
+    subject = "Confirm Your Email Address - Splitwiser"
+
+    html_content = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <style>
+            body {{ font-family: Arial, sans-serif; line-height: 1.6; color: #333; }}
+            .container {{ max-width: 600px; margin: 0 auto; padding: 20px; }}
+            .header {{ background-color: #4F46E5; color: white; padding: 20px; text-align: center; }}
+            .content {{ padding: 20px; background-color: #f9f9f9; }}
+            .button {{ display: inline-block; padding: 12px 24px; background-color: #4F46E5; color: white; text-decoration: none; border-radius: 5px; margin: 20px 0; }}
+            .link-text {{ word-break: break-all; color: #1E40AF; background-color: #EFF6FF; padding: 12px; border-radius: 4px; font-family: monospace; font-size: 14px; }}
+            .footer {{ padding: 20px; text-align: center; font-size: 12px; color: #666; }}
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <div class="header">
+                <h1>Confirm Your Email Address</h1>
+            </div>
+            <div class="content">
+                <p>Hi,</p>
+                <p>Somebody used this address to sign up for Splitwiser. If that was you, confirm it to finish opening your account.</p>
+                <p>Click the button below to finish signing up:</p>
+                <p style="text-align: center;">
+                    <a href="{confirm_link}" class="button">Confirm Email</a>
+                </p>
+                <p>Or copy and paste this link into your browser:</p>
+                <p class="link-text">{confirm_link}</p>
+                <p><strong>This link will expire in 24 hours.</strong></p>
+                <p>If you didn't sign up, ignore this email and don't use the link. No account will be opened.</p>
+            </div>
+            <div class="footer">
+                <p>This is an automated message from Splitwiser. Please do not reply to this email.</p>
+            </div>
+        </div>
+    </body>
+    </html>
+    """
+
+    text_content = f"""
+Hi,
+
+Somebody used this address to sign up for Splitwiser. If that was you, confirm it to finish opening your account.
+
+Click the link below to finish signing up:
+{confirm_link}
+
+This link will expire in 24 hours.
+
+If you didn't sign up, ignore this email and don't use the link. No account will be opened.
+
+---
+This is an automated message from Splitwiser.
+    """
+
+    return await send_email(to_email, subject, html_content, text_content)
 
 
 async def send_email_change_notification(

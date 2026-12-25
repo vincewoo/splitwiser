@@ -26,7 +26,7 @@ A full-featured expense splitting application built with FastAPI and React, insp
 - 🏷️ **Icons/Categories** - Emoji icons for groups and expense categorization
 - 🌙 **Dark Mode** - System-wide dark theme with preference persistence
 - 🔑 **Secure Authentication** - Refresh tokens with server-side revocation
-- 📧 **Email Notifications** - Password reset, friend requests, and security alerts via Brevo API
+- 📧 **Email Notifications** - Sign-up confirmation, password reset, friend requests, and security alerts via Brevo API
 - 🛡️ **Security Hardened** - Rate limiting, CSP headers, input validation, file upload limits
 - ⚡ **Performance Optimized** - N+1 query elimination, database indexes, efficient SQL
 - 📱 **Progressive Web App** - Install to home screen with offline support

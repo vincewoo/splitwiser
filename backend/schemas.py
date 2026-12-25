@@ -304,6 +304,16 @@ class Token(BaseModel):
     refresh_token: str
     claimed_group_id: Optional[int] = None
 
+class RegistrationPending(BaseModel):
+    """A sign-up waiting for its address to be confirmed from the emailed link."""
+    verification_required: bool = True
+    email: str
+
+class ResendRegistrationRequest(BaseModel):
+    """The credentials typed at sign-up, which only that person knows"""
+    email: EmailStr
+    password: str = Field(..., max_length=128)
+
 class TokenData(BaseModel):
     email: Optional[str] = None
 
@@ -653,7 +663,7 @@ class ProfileUpdateRequest(BaseModel):
 
 
 class VerifyEmailRequest(BaseModel):
-    """Request to verify new email address"""
+    """The token from an emailed link that proves who owns an address"""
     token: str
 
 

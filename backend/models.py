@@ -177,6 +177,28 @@ class EmailVerificationToken(Base):
     expires_at = Column(DateTime, nullable=False, index=True)
     used = Column(Boolean, default=False, nullable=False)
 
+class PendingRegistration(Base):
+    """
+    A sign-up whose address nobody has confirmed yet.
+
+    Kept apart from users so that an unconfirmed address is not an account: it
+    cannot sign in, be added as a friend, or stop its real owner signing up.
+    One address can have several, each with its own link and password; the
+    first link confirmed becomes the account and the rest are deleted.
+    """
+    __tablename__ = "pending_registrations"
+
+    id = Column(Integer, primary_key=True, index=True)
+    email = Column(String, nullable=False, index=True)
+    hashed_password = Column(String, nullable=False)
+    full_name = Column(String, nullable=True)
+    # The guest seat they were claiming when they signed up from a share link
+    claim_guest_id = Column(Integer, nullable=True)
+    share_link_id = Column(String, nullable=True)
+    token_hash = Column(String, unique=True, nullable=False, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    expires_at = Column(DateTime, nullable=False, index=True)
+
 
 class FriendRequest(Base):
     __tablename__ = "friend_requests"
