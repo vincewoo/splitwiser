@@ -9,8 +9,10 @@ from sqlalchemy import (
     Numeric,
     String,
     UniqueConstraint,
+    event,
     func,
 )
+from sqlalchemy.orm import Session, with_loader_criteria
 
 from database import Base
 
@@ -113,6 +115,56 @@ class Expense(Base):
     # aggregation, so the receiver ends up owing the split participants).
     # NOT NULL with a server default so SQL filters on it never drop NULLs.
     kind = Column(String, nullable=False, default=KIND_EXPENSE, server_default=KIND_EXPENSE)
+    # Set when somebody deletes the expense. The row, its splits, items, guests
+    # and receipt all stay, so it can be restored; every ORM SELECT leaves it
+    # out unless it opts in (see _hide_deleted_expenses below).
+    deleted_at = Column(DateTime, nullable=True)
+    deleted_by_id = Column(Integer, nullable=True)
+
+
+@event.listens_for(Session, "do_orm_execute")
+def _hide_deleted_expenses(state):
+    """
+    Leave deleted expenses out of every ORM SELECT that touches ``Expense``.
+
+    Balances, feeds, exports and share links each load expenses their own way,
+    and one that forgot the filter would quietly count deleted money. So being
+    hidden is the default, and the few places that want the deleted rows ask:
+    ``.execution_options(include_deleted=True)``.
+
+    Only SELECTs. Bulk updates keep reaching deleted rows on purpose: claiming
+    or merging a guest, and deleting a group, must re-point those too, or a
+    restored expense would name somebody who is gone. Splits and items are not
+    filtered; load them through the ids of expenses you have already loaded.
+    """
+    if (
+        state.is_select
+        and not state.is_column_load
+        and not state.execution_options.get("include_deleted", False)
+    ):
+        state.statement = state.statement.options(
+            with_loader_criteria(Expense, Expense.deleted_at.is_(None))
+        )
+
+
+class ExpenseEvent(Base):
+    """
+    One entry in an expense's history: who did what to it, and when.
+
+    Deliberately has no group_id. The expense keeps its row when deleted, so
+    its own group_id always answers that, and follows the expense when its
+    group is deleted, where a copy here would go on naming an id SQLite may
+    hand to somebody else's group.
+    """
+    __tablename__ = "expense_events"
+
+    id = Column(Integer, primary_key=True, index=True)
+    expense_id = Column(Integer, nullable=False, index=True)
+    actor_id = Column(Integer, nullable=False)  # The user who did it
+    action = Column(String, nullable=False)  # created | updated | deleted | restored
+    # JSON list of what an update changed (see utils/expense_history.py)
+    changes = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
 class ExpenseSplit(Base):
     __tablename__ = "expense_splits"

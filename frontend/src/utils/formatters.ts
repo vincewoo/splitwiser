@@ -98,6 +98,7 @@ const SPLIT_LABEL: Record<string, string> = {
     EQUAL: 'Split equally',
     EXACT: 'Split by exact amounts',
     PERCENTAGE: 'Split by percentage',
+    PERCENT: 'Split by percentage',
     SHARES: 'Split by shares',
     ITEMIZED: 'Split by items',
 };
@@ -107,6 +108,7 @@ const SHARE_LABEL: Record<string, string> = {
     EQUAL: 'Shared equally',
     EXACT: 'Shared by exact amounts',
     PERCENTAGE: 'Shared by percentage',
+    PERCENT: 'Shared by percentage',
     SHARES: 'Shared by shares',
     ITEMIZED: 'Shared by items',
 };

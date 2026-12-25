@@ -1,8 +1,8 @@
 import re
 from datetime import datetime
-from typing import Dict, List, Literal, Optional
+from typing import Annotated, Dict, List, Literal, Optional
 
-from pydantic import BaseModel, EmailStr, Field, PrivateAttr, field_validator, model_validator
+from pydantic import BaseModel, EmailStr, Field, PlainSerializer, PrivateAttr, field_validator, model_validator
 
 from models import VALID_EXPENSE_KINDS
 from utils.currency import VALID_CURRENCIES
@@ -243,6 +243,41 @@ class ExpenseWithSplits(Expense):
     # can offer a way back to the tab's item-by-item board. Derived from
     # Tab.expense_id rather than stored on the expense.
     tab_id: Optional[int] = None
+
+def _utc_iso(value: datetime) -> str:
+    """Stored datetimes are naive UTC; say so, or browsers read them as local."""
+    return value.isoformat() + ("Z" if value.tzinfo is None else "")
+
+
+UtcDatetime = Annotated[datetime, PlainSerializer(_utc_iso, return_type=str)]
+
+
+class HistoryMoney(BaseModel):
+    cents: int
+    currency: str
+
+class ExpenseChange(BaseModel):
+    """One thing an edit changed. See utils/expense_history.py for the fields."""
+    field: str
+    name: Optional[str] = None  # Whose share, or which item
+    user_id: Optional[int] = None  # On a share, when it is an account's
+    before: Optional[HistoryMoney | str] = None
+    after: Optional[HistoryMoney | str] = None
+
+class ExpenseEventOut(BaseModel):
+    action: str  # created | updated | deleted | restored
+    actor_id: Optional[int] = None
+    actor_name: str
+    # Null on the "created" entry of an expense added before history was kept
+    created_at: Optional[UtcDatetime] = None
+    changes: list[ExpenseChange] = []
+
+class DeletedExpense(Expense):
+    deleted_at: UtcDatetime
+    deleted_by_id: Optional[int] = None
+    deleted_by_name: str
+    # Whether the viewer may restore it: the same people who may delete it
+    can_restore: bool
 
 class ExpenseUpdate(BaseModel):
     description: str = Field(..., max_length=200)

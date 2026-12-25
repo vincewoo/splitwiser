@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { addEqualExpense, createGroup, createUser, getGroupExpenses, getShares } from './support/api';
+import { addEqualExpense, createGroup, createUser, deleteExpense, getGroupExpenses, getShares } from './support/api';
 import { isMobileLayout, openAddExpense, pickSegment, saveEqualExpense, showGroupSection } from './support/app';
 import { API_URL } from './support/env';
 import { expect, test } from './support/fixtures';
@@ -74,13 +74,59 @@ test.describe('Expenses', () => {
 
         await pressOnExpense(page, 'Pizza', 'Delete');
         const details = page.getByRole('dialog', { name: 'Expense details' });
-        await expect(details.getByText(/cannot be undone/)).toBeVisible();
+        await expect(details.getByText(/restore it later/)).toBeVisible();
         await details.getByRole('button', { name: 'Delete', exact: true }).click();
         await expect(details).toBeHidden();
 
         await showGroupSection(page, 'Expenses');
         await expect(page.getByRole('button', { name: /Pizza/ })).toHaveCount(0);
         await expect(page.getByText('Nothing here yet.')).toBeVisible();
+    });
+
+    test('an expense somebody else deleted says who, and can be restored', async ({ page, signIn, usable }) => {
+        const me = await createUser('Ezra Restorer');
+        const carol = await createUser('Carol');
+        const group = await createGroup(me, 'Flat', { members: [carol] });
+        const pizza = await addEqualExpense(me, group.id, 'Pizza', 3000, [carol]);
+        await deleteExpense(carol, pizza.id);
+        await signIn(me, `/groups/${group.id}`);
+        await expect(page.getByText('Nothing here yet.')).toBeVisible();
+
+        await page.getByRole('link', { name: 'Deleted expenses' }).click();
+        await expect(page.getByText(/Deleted by Carol/)).toBeVisible();
+        await page.getByRole('button', { name: 'History of Pizza' }).click();
+        await expect(page.getByText('Carol deleted this')).toBeVisible();
+        await expect(page.getByText('You added this')).toBeVisible();
+        await usable();
+
+        await page.getByRole('button', { name: 'Restore Pizza' }).click();
+        await expect(page.getByText(/“Pizza” is back/)).toBeVisible();
+        await expect(page.getByText('No deleted expenses')).toBeVisible();
+
+        await page.getByRole('link', { name: 'Back to the group' }).click();
+        await expect(page.getByRole('button', { name: /Pizza.*\$30\.00/ })).toBeVisible();
+        await expectBalances(page, [/\+\$15\.00/]);
+    });
+
+    test('an open expense shows what an edit changed', async ({ page, signIn, usable }) => {
+        const me = await createUser('Ezra Historian');
+        const carol = await createUser('Carol');
+        const group = await createGroup(me, 'Flat', { members: [carol] });
+        await addEqualExpense(carol, group.id, 'Groceries', 4000, [me]);
+        await signIn(me, `/groups/${group.id}`);
+
+        const editor = await openExpenseEditor(page, 'Groceries');
+        await editor.getByRole('textbox', { name: 'Amount' }).fill('100');
+        await editor.getByRole('button', { name: 'Save' }).click();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+
+        // Desktop still has it open beside the list; a phone opens it again.
+        if (isMobileLayout(page)) await page.getByRole('button', { name: /Groceries/ }).first().click();
+        await expect(page.getByText('You changed this')).toBeVisible();
+        await expect(page.getByText('Amount changed from $40.00 to $100.00')).toBeVisible();
+        await expect(page.getByText('Your share changed from $20.00 to $50.00')).toBeVisible();
+        await expect(page.getByText('Carol added this')).toBeVisible();
+        await usable();
     });
 
     test('an expense needs an amount', async ({ page, signIn }) => {
@@ -125,7 +171,7 @@ test.describe('Expenses', () => {
         // Delete asks to delete straight away.
         await page.getByRole('button', { name: 'Delete', exact: true }).click();
         const confirm = page.getByRole('dialog', { name: 'Expense details' });
-        await expect(confirm.getByText(/cannot be undone/)).toBeVisible();
+        await expect(confirm.getByText(/restore it later/)).toBeVisible();
         await confirm.getByRole('button', { name: 'Cancel' }).click();
         await expect(page.getByRole('dialog')).toHaveCount(0);
         await expect(page.getByRole('button', { name: /Lamp/ }).first()).toBeVisible();

@@ -120,16 +120,25 @@ def add_guest(
 
 
 def _count_guest_expenses(db: Session, guest_id: int) -> int:
-    """How many expenses name this guest as payer, in a split or on an item."""
+    """
+    How many expenses name this guest as payer, in a split or on an item.
+
+    Each query selects from Expense, which leaves deleted ones out. They don't
+    move a balance, and nobody could take the guest off one.
+    """
     paid = db.query(models.Expense.id).filter(
         models.Expense.payer_id == guest_id,
         models.Expense.payer_is_guest == True
     )
-    shared = db.query(models.ExpenseSplit.expense_id).filter(
+    shared = db.query(models.Expense.id).join(
+        models.ExpenseSplit, models.ExpenseSplit.expense_id == models.Expense.id
+    ).filter(
         models.ExpenseSplit.user_id == guest_id,
         models.ExpenseSplit.is_guest == True
     )
-    itemized = db.query(models.ExpenseItem.expense_id).join(
+    itemized = db.query(models.Expense.id).join(
+        models.ExpenseItem, models.ExpenseItem.expense_id == models.Expense.id
+    ).join(
         models.ExpenseItemAssignment,
         models.ExpenseItemAssignment.expense_item_id == models.ExpenseItem.id
     ).filter(
@@ -180,8 +189,12 @@ def remove_guest(
             model.managed_by_type == 'guest'
         ).update({"managed_by_id": None, "managed_by_type": None})
 
-    # Now delete the guest
-    db.delete(guest)
+    # Out of the group rather than erased: a deleted expense may still name
+    # them, and restoring it puts them back (see restore_expense). SQLite would
+    # hand a freed id to the next guest added.
+    guest.group_id = models.DELETED_GROUP_ID
+    guest.managed_by_id = None
+    guest.managed_by_type = None
     db.commit()
 
     return {"message": "Guest removed successfully"}

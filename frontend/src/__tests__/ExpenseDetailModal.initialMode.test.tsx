@@ -13,6 +13,7 @@ import type { ExpenseWithSplits } from '../types/expense';
 vi.mock('../services/api', () => ({
     expensesApi: {
         getById: vi.fn(),
+        getHistory: vi.fn().mockResolvedValue([]),
         getPublicById: vi.fn(),
         toggleExpenseGuestPaid: vi.fn(),
     },
@@ -94,7 +95,7 @@ describe('ExpenseDetailModal initialMode', () => {
 
     it('opens straight onto the delete confirmation, and one more press deletes', async () => {
         renderDialog({ initialMode: 'delete' });
-        expect(await screen.findByText(/cannot be undone/)).toBeInTheDocument();
+        expect(await screen.findByText(/restore it later/)).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
         await waitFor(() => expect(offlineExpensesApi.delete).toHaveBeenCalledWith(7));
     });

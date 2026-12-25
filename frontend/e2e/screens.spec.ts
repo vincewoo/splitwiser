@@ -11,6 +11,7 @@ import {
     befriend,
     createGroup,
     createUser,
+    deleteExpense,
     makeGroupPublic,
     openTab,
     type SeededUser,
@@ -36,6 +37,10 @@ async function livedInAccount(): Promise<World> {
     await addEqualExpense(carol, group.id, 'Lift passes', 12000, [me]);
     await befriend(me, carol);
     await addEqualExpense(me, null, 'Taxi home', 2400, [carol]);
+    for (const groupId of [group.id, null]) {
+        const mistake = await addEqualExpense(me, groupId, 'Added twice', 1800, [carol]);
+        await deleteExpense(me, mistake.id);
+    }
     const shareLinkId = await makeGroupPublic(me, group.id);
     const tab = await openTab(me, 'Bar Sol', [
         { description: 'Negroni', price: 1400 },
@@ -49,6 +54,8 @@ const signedInScreens: [string, (w: World) => string][] = [
     ['Groups', () => '/groups'],
     ['A group', w => `/groups/${w.groupId}`],
     ['Group-less expenses', () => '/groups/groupless'],
+    ['A group’s deleted expenses', w => `/groups/${w.groupId}/deleted`],
+    ['Group-less deleted expenses', () => '/groups/groupless/deleted'],
     ['People', () => '/people'],
     ['A person', w => `/friends/${w.carol.id}`],
     ['Activity', () => '/activity'],

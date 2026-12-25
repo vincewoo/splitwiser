@@ -1,7 +1,6 @@
 """Expenses router: create, read, update, delete expenses."""
 
 import json
-import os
 from datetime import date, datetime, timedelta
 from typing import Annotated, Optional
 
@@ -15,6 +14,17 @@ from database import get_db
 from dependencies import get_current_user
 from utils.currency import fetch_historical_exchange_rate, get_exchange_rate_for_expense
 from utils.dates import normalize_date
+from utils.display import get_public_user_display_name
+from utils.expense_history import (
+    CREATED,
+    DELETED,
+    RESTORED,
+    UPDATED,
+    diff_states,
+    expense_state,
+    read_history,
+    record_event,
+)
 from utils.splits import calculate_itemized_splits, calculate_itemized_splits_with_expense_guests
 from utils.validation import (
     get_group_or_404,
@@ -22,11 +32,6 @@ from utils.validation import (
     validate_item_split_details,
     verify_group_membership,
 )
-
-# Receipt directory path (must match main.py)
-DATA_DIR = os.getenv("DATA_DIR", "data")
-RECEIPT_DIR = os.path.join(DATA_DIR, "receipts")
-
 
 router = APIRouter(tags=["expenses"])
 
@@ -37,6 +42,50 @@ router = APIRouter(tags=["expenses"])
 # date of 2200-01-01 would produce ~9100 weekly buckets per request.
 _MAX_EXPENSE_PAST = timedelta(days=365 * 100)
 _MAX_EXPENSE_FUTURE = timedelta(days=365)
+
+
+def _get_expense_even_if_deleted(db: Session, expense_id: int) -> models.Expense:
+    expense = db.query(models.Expense).execution_options(include_deleted=True).filter(
+        models.Expense.id == expense_id
+    ).first()
+    if not expense:
+        raise HTTPException(status_code=404, detail="Expense not found")
+    return expense
+
+
+def _can_view_expense(
+    db: Session,
+    expense: models.Expense,
+    user_id: int,
+    splits: Optional[list[models.ExpenseSplit]] = None,
+) -> bool:
+    """Whether they paid it, are split on it, or are in its group."""
+    if (
+        expense.payer_id == user_id
+        and not expense.payer_is_guest
+        and not expense.payer_is_expense_guest
+    ):
+        return True
+    if splits is None:
+        splits = db.query(models.ExpenseSplit).filter(
+            models.ExpenseSplit.expense_id == expense.id
+        ).all()
+    if any(s.user_id == user_id and not s.is_guest for s in splits):
+        return True
+    return bool(expense.group_id) and db.query(models.GroupMember).filter(
+        models.GroupMember.group_id == expense.group_id,
+        models.GroupMember.user_id == user_id
+    ).first() is not None
+
+
+def _verify_can_change_expense(
+    db: Session, expense: models.Expense, user_id: int, action: str
+) -> None:
+    """Any member of its group may; outside a group, only whoever created it."""
+    if expense.group_id:
+        verify_group_membership(db, expense.group_id, user_id)
+    elif expense.created_by_id != user_id:
+        raise HTTPException(status_code=403, detail=f"Only the expense creator can {action} this expense")
 
 
 def validate_income_kind(kind: str, amount: int, split_type: str) -> None:
@@ -342,6 +391,7 @@ def create_expense(
                     )
                     db.add(db_assignment)
 
+    record_event(db, db_expense, current_user.id, CREATED)
     db.commit()
     db.refresh(db_expense)
     return db_expense
@@ -372,6 +422,113 @@ def read_expenses(
     return expenses
 
 
+@router.get("/expenses/deleted", response_model=list[schemas.DeletedExpense])
+def read_deleted_expenses(
+    current_user: Annotated[models.User, Depends(get_current_user)],
+    group_id: Optional[int] = None,
+    db: Session = Depends(get_db)
+):
+    """
+    Deleted expenses, most recently deleted first.
+
+    With ``group_id``, that group's, for its members. Without, the ones in no
+    group that the caller was on or added. Everyone on such an expense sees
+    that it went and who deleted it, though only its creator can restore it.
+    """
+    query = db.query(models.Expense).execution_options(include_deleted=True).filter(
+        models.Expense.deleted_at.is_not(None)
+    )
+    if group_id is not None:
+        get_group_or_404(db, group_id)
+        verify_group_membership(db, group_id, current_user.id)
+        query = query.filter(models.Expense.group_id == group_id)
+    else:
+        my_splits = select(models.ExpenseSplit.expense_id).where(
+            models.ExpenseSplit.user_id == current_user.id,
+            models.ExpenseSplit.is_guest == False,
+        )
+        query = query.filter(
+            models.Expense.group_id == None,
+            (models.Expense.created_by_id == current_user.id)
+            | (
+                (models.Expense.payer_id == current_user.id)
+                & (models.Expense.payer_is_guest == False)
+                & (models.Expense.payer_is_expense_guest == False)
+            )
+            | models.Expense.id.in_(my_splits),
+        )
+    expenses = query.order_by(models.Expense.deleted_at.desc(), models.Expense.id.desc()).all()
+
+    deleter_ids = {e.deleted_by_id for e in expenses if e.deleted_by_id is not None}
+    deleters = {
+        u.id: u for u in db.query(models.User).filter(models.User.id.in_(deleter_ids))
+    } if deleter_ids else {}
+
+    return [
+        schemas.DeletedExpense(
+            **schemas.Expense.model_validate(expense).model_dump(),
+            deleted_at=expense.deleted_at,
+            deleted_by_id=expense.deleted_by_id,
+            deleted_by_name=get_public_user_display_name(deleters.get(expense.deleted_by_id)),
+            can_restore=group_id is not None or expense.created_by_id == current_user.id,
+        )
+        for expense in expenses
+    ]
+
+
+@router.get("/expenses/{expense_id}/history", response_model=list[schemas.ExpenseEventOut])
+def get_expense_history(
+    expense_id: int,
+    current_user: Annotated[models.User, Depends(get_current_user)],
+    db: Session = Depends(get_db)
+):
+    """Who added, changed, deleted and restored an expense, newest first.
+
+    Answers for a deleted expense too, since that is when it matters most.
+    """
+    expense = _get_expense_even_if_deleted(db, expense_id)
+    if expense.created_by_id != current_user.id and not _can_view_expense(db, expense, current_user.id):
+        raise HTTPException(status_code=403, detail="You don't have access to this expense")
+    return read_history(db, expense)
+
+
+@router.post("/expenses/{expense_id}/restore", response_model=schemas.Expense)
+def restore_expense(
+    expense_id: int,
+    current_user: Annotated[models.User, Depends(get_current_user)],
+    db: Session = Depends(get_db)
+):
+    """Bring a deleted expense back as it was. Whoever may delete it may restore it."""
+    expense = _get_expense_even_if_deleted(db, expense_id)
+    _verify_can_change_expense(db, expense, current_user.id, "restore")
+    if expense.deleted_at is None:
+        raise HTTPException(status_code=409, detail="This expense isn't deleted")
+
+    # A guest can be removed from the group while this was deleted. They come
+    # back with it, or the balances would name somebody the group doesn't list.
+    if expense.group_id:
+        guest_ids = {
+            uid for (uid,) in db.query(models.ExpenseSplit.user_id).filter(
+                models.ExpenseSplit.expense_id == expense.id,
+                models.ExpenseSplit.is_guest == True,
+            )
+        }
+        if expense.payer_is_guest:
+            guest_ids.add(expense.payer_id)
+        if guest_ids:
+            db.query(models.GuestMember).filter(
+                models.GuestMember.id.in_(guest_ids),
+                models.GuestMember.group_id == models.DELETED_GROUP_ID,
+            ).update({"group_id": expense.group_id}, synchronize_session=False)
+
+    expense.deleted_at = None
+    expense.deleted_by_id = None
+    record_event(db, expense, current_user.id, RESTORED)
+    db.commit()
+    db.refresh(expense)
+    return expense
+
+
 @router.get("/expenses/{expense_id}", response_model=schemas.ExpenseWithSplits)
 def get_expense(
     expense_id: int, 
@@ -382,24 +539,8 @@ def get_expense(
     if not expense:
         raise HTTPException(status_code=404, detail="Expense not found")
 
-    # Verify user has access (is payer, in splits, or in the same group)
     splits = db.query(models.ExpenseSplit).filter(models.ExpenseSplit.expense_id == expense_id).all()
-    split_user_ids = [s.user_id for s in splits if not s.is_guest]
-
-    has_access = (
-        (
-            expense.payer_id == current_user.id
-            and not expense.payer_is_guest
-            and not expense.payer_is_expense_guest
-        ) or
-        current_user.id in split_user_ids or
-        (expense.group_id and db.query(models.GroupMember).filter(
-            models.GroupMember.group_id == expense.group_id,
-            models.GroupMember.user_id == current_user.id
-        ).first())
-    )
-
-    if not has_access:
+    if not _can_view_expense(db, expense, current_user.id, splits):
         raise HTTPException(status_code=403, detail="You don't have access to this expense")
 
     # Build splits with user names
@@ -662,13 +803,10 @@ def update_expense(
     if not expense:
         raise HTTPException(status_code=404, detail="Expense not found")
 
-    # Verify user is a member of the group (all group members can edit expenses)
-    if expense.group_id:
-        verify_group_membership(db, expense.group_id, current_user.id)
-    else:
-        # For non-group expenses, only the creator can edit
-        if expense.created_by_id != current_user.id:
-            raise HTTPException(status_code=403, detail="Only the expense creator can edit this expense")
+    _verify_can_change_expense(db, expense, current_user.id, "edit")
+
+    # Taken before anything below writes, for the history entry at the end.
+    state_before = expense_state(db, expense)
 
     # A guest named in the update that the expense doesn't have yet was added
     # while editing. Create it now, so the name-matching below maps its temp id
@@ -956,6 +1094,11 @@ def update_expense(
                     )
                     db.add(db_assignment)
 
+    db.flush()
+    changes = diff_states(state_before, expense_state(db, expense))
+    # Saving the form untouched is not worth an entry.
+    if changes:
+        record_event(db, expense, current_user.id, UPDATED, changes)
     db.commit()
     db.refresh(expense)
     return expense
@@ -971,59 +1114,13 @@ def delete_expense(
     if not expense:
         raise HTTPException(status_code=404, detail="Expense not found")
 
-    # Verify user is a member of the group (all group members can delete expenses)
-    if expense.group_id:
-        verify_group_membership(db, expense.group_id, current_user.id)
-    else:
-        # For non-group expenses, only the creator can delete
-        if expense.created_by_id != current_user.id:
-            raise HTTPException(status_code=403, detail="Only the expense creator can delete this expense")
+    _verify_can_change_expense(db, expense, current_user.id, "delete")
 
-    # Delete item assignments first
-    items = db.query(models.ExpenseItem).filter(
-        models.ExpenseItem.expense_id == expense_id
-    ).all()
-    for item in items:
-        db.query(models.ExpenseItemAssignment).filter(
-            models.ExpenseItemAssignment.expense_item_id == item.id
-        ).delete()
-
-    # Delete items
-    db.query(models.ExpenseItem).filter(
-        models.ExpenseItem.expense_id == expense_id
-    ).delete()
-
-    # Delete associated splits
-    db.query(models.ExpenseSplit).filter(models.ExpenseSplit.expense_id == expense_id).delete()
-
-    # Delete expense guests
-    db.query(models.ExpenseGuest).filter(models.ExpenseGuest.expense_id == expense_id).delete()
-
-    # Let go of the expense id on the way out. Deleting the expense is the only
-    # way to be rid of a closed tab, and SQLite hands a freed rowid straight
-    # back to the next insert — so a tab left pointing here would end up
-    # pointing at an unrelated expense, and GET /expenses/{id} would offer its
-    # owner a way back to a tab that has nothing to do with the bill in front
-    # of them. The tab stays closed rather than reopening: its claims were
-    # already spent, and reopening would put a writable link back in circulation.
-    db.query(models.Tab).filter(models.Tab.expense_id == expense_id).update(
-        {models.Tab.expense_id: None}, synchronize_session=False
-    )
-
-    # Delete receipt image if exists
-    if expense.receipt_image_path:
-        try:
-            filename = os.path.basename(expense.receipt_image_path)
-            file_path = os.path.join(RECEIPT_DIR, filename)
-            
-            if os.path.exists(file_path):
-                os.remove(file_path)
-                print(f"Deleted receipt image: {file_path}")
-        except Exception as e:
-            print(f"Error deleting receipt image {expense.receipt_image_path}: {e}")
-
-    # Delete the expense
-    db.delete(expense)
+    # Hidden, not erased: its splits, items, guests, receipt and the link from
+    # the tab it came from all stay, so that restoring brings it back whole.
+    expense.deleted_at = datetime.utcnow()
+    expense.deleted_by_id = current_user.id
+    record_event(db, expense, current_user.id, DELETED)
     db.commit()
 
     return {"message": "Expense deleted successfully"}

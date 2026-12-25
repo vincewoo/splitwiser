@@ -13,6 +13,7 @@ import type { ExpenseWithSplits } from '../types/expense';
 vi.mock('../services/api', () => ({
     expensesApi: {
         getById: vi.fn(),
+        getHistory: vi.fn().mockResolvedValue([]),
         getPublicById: vi.fn(),
         toggleExpenseGuestPaid: vi.fn(),
     },

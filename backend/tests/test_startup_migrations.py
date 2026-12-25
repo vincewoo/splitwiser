@@ -2,6 +2,7 @@ import sqlite3
 from pathlib import Path
 
 from migrations.add_expense_kind import run_migration as add_expense_kind
+from migrations.add_expense_soft_delete import run_migration as add_soft_delete
 from migrations.add_tab_offapp_payer import run_migration as add_offapp_payer
 from migrations.add_tab_participant_name_uniqueness import migrate as migrate_tab_names
 from migrations.add_venmo_username import run_migration
@@ -474,4 +475,28 @@ def test_startup_runs_detach_guests_migration():
     assert (
         'python migrations/detach_guests_from_deleted_groups.py'
         ' --db-path "$DATABASE_PATH"' in start_script.read_text()
+    )
+
+
+def test_soft_delete_migration_leaves_every_expense_live_and_is_idempotent(tmp_path):
+    db_path = tmp_path / "splitwiser.sqlite3"
+    _expenses_db(db_path)
+
+    add_soft_delete(str(db_path), dry_run=True)
+    assert "deleted_at" not in _columns(db_path, "expenses")
+
+    add_soft_delete(str(db_path))
+    add_soft_delete(str(db_path))
+    assert {"deleted_at", "deleted_by_id"} <= _columns(db_path, "expenses")
+    with sqlite3.connect(db_path) as connection:
+        rows = connection.execute("SELECT deleted_at, deleted_by_id FROM expenses").fetchall()
+    assert rows and set(rows) == {(None, None)}
+
+
+def test_startup_runs_soft_delete_migration():
+    start_script = Path(__file__).parents[2] / "start.sh"
+
+    assert (
+        'python migrations/add_expense_soft_delete.py --db-path "$DATABASE_PATH"'
+        in start_script.read_text()
     )

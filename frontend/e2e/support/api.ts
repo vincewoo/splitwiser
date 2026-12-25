@@ -203,3 +203,8 @@ export async function addExpenseWithGuest(
 export async function deleteGroup(owner: SeededUser, groupId: number): Promise<void> {
     await call('DELETE', `/groups/${groupId}`, undefined, owner.accessToken);
 }
+
+/** Delete an expense, as somebody else might while the page is open. */
+export async function deleteExpense(user: SeededUser, expenseId: number): Promise<void> {
+    await call('DELETE', `/expenses/${expenseId}`, undefined, user.accessToken);
+}

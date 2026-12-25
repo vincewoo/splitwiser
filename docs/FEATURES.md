@@ -305,6 +305,32 @@ round.
   noted "money received" and each SPLIT row noting that its sign is reversed
   in CONSUMPTION/PAID; every CHECKS row still reconciles.
 
+## Expense History and Restoring
+
+Any member of a group can change or delete any of its expenses, so every expense
+keeps a history of who added, changed, deleted and restored it. It is shown at
+the foot of an open expense, with what each edit changed.
+
+- **Recording.** Whatever writes an expense calls
+  `utils/expense_history.py::record_event` before it commits. An update stores
+  the differences between two `expense_state` snapshots, with names as they read
+  at the time. A save that changed nothing adds no entry.
+- **Older expenses** have no entries, so their history is just who added them,
+  with no time.
+- **Deleting is soft.** `expenses.deleted_at` is set, and the splits, items,
+  guests, tab link and receipt file all stay. A `do_orm_execute` hook in
+  `models.py` hides deleted rows from every ORM SELECT, so balances, feeds,
+  exports and share links need no filter of their own. Code that wants them asks
+  with `.execution_options(include_deleted=True)`. Bulk updates and raw SQL do
+  see them: claiming a guest or deleting a group has to reach deleted expenses
+  too, or a restored one would name somebody who is gone.
+- **Restoring** is open to whoever may delete: any member for a group expense,
+  the creator otherwise. *Deleted expenses*, at the foot of a group's expenses
+  and of the group-less list, shows everyone who was on one that it went and who
+  deleted it. Restoring needs a connection.
+- Share links show neither the history nor deleted expenses.
+- Nothing is ever purged, receipts included.
+
 ## Dark Mode
 
 System-wide dark theme with user preference persistence.

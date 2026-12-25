@@ -1,6 +1,7 @@
 import React from 'react';
 import { PencilSimple, Trash } from '@phosphor-icons/react';
 import { Avatar, Button, IconTile, Money, TagPill } from '../ui';
+import ExpenseHistory from '../expense/ExpenseHistory';
 import ReceiptViewer from '../ReceiptViewer';
 import { formatDate, splitTypeLabel } from '../../utils/formatters';
 import { fallbackIcon, isIncome } from '../../utils/expenseKind';
@@ -14,6 +15,8 @@ export interface OpenExpensePaneProps {
     onDelete: () => void;
     /** Hides Edit/Delete for read-only viewers. */
     readOnly?: boolean;
+    /** Changes when the expense may have, so its history is fetched again. */
+    refreshKey?: number;
 }
 
 /**
@@ -30,6 +33,7 @@ const OpenExpensePane: React.FC<OpenExpensePaneProps> = ({
     onEdit,
     onDelete,
     readOnly = false,
+    refreshKey,
 }) => (
     <div className="p-[18px] border-b border-sw-line">
         <div className="flex items-center gap-2 mb-3">
@@ -133,6 +137,19 @@ const OpenExpensePane: React.FC<OpenExpensePaneProps> = ({
                         );
                     })}
                 </div>
+            </div>
+        )}
+
+        {!readOnly && (
+            <div className="mt-4">
+                <h2 className="text-[11px] uppercase tracking-[0.09em] text-sw-dim mb-2.5">
+                    History
+                </h2>
+                <ExpenseHistory
+                    expenseId={expense.id}
+                    currentUserId={currentUserId}
+                    refreshKey={refreshKey}
+                />
             </div>
         )}
     </div>

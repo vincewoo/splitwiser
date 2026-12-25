@@ -300,17 +300,17 @@ precisely so it never confirms a tab exists, so `tab_id` is filtered on
 Anonymous claimers never had an account to read the expense with in the first
 place.
 
-Deleting that expense is the only way to be rid of a tab, and it clears
-`Tab.expense_id` on the way out. It has to: the id is a SQLite rowid, freed the
-moment the row goes and handed straight to the next insert, so a tab left
-holding one ends up answering for an unrelated expense — its owner offered a
-trip back to a bill they had already thrown away, with the wrong people on it.
-The tab stays `closed` rather than reopening, since its claims are spent and
+Deleting that expense is the only way to be rid of a tab. The API then reports
+the tab's `expense_id` as null, though the row keeps the link, so restoring the
+expense restores the way back as well. Keeping it is safe because a deleted
+expense keeps its row (see "Expense history" in `FEATURES.md`). Before that, the
+id was freed and handed straight to the next insert, and a tab left holding one
+ended up answering for an unrelated expense. The tab stays `closed` rather than reopening, since its claims are spent and
 reopening would put a writable link back in circulation. It stays listed under
 `/tabs`, marked "expense deleted": deleting a bill by mistake used to leave no
 trace of it at all, and the tab still holds its lines, claims and receipt.
 `migrations/detach_tabs_from_deleted_expenses.py` clears the links written
-before this held, and runs on every boot.
+back then, and runs on every boot.
 
 ## API Endpoints
 

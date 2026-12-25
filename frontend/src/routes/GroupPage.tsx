@@ -21,6 +21,7 @@ import {
 } from '../components/ui';
 import GroupExpenseList from '../components/group/GroupExpenseList';
 import GroupBalanceBars from '../components/group/GroupBalanceBars';
+import DeletedExpensesLink from '../components/expense/DeletedExpensesLink';
 import OpenExpensePane from '../components/group/OpenExpensePane';
 import GroupPersonSheet from '../components/group/GroupPersonSheet';
 import type { GroupPerson } from '../components/group/GroupPersonSheet';
@@ -608,6 +609,7 @@ const GroupPage: React.FC = () => {
                                     selectedId={selectedId}
                                     onSelect={handleSelect}
                                 />
+                                <DeletedExpensesLink to={`/groups/${id}/deleted`} />
                             </div>
                         </div>
 
@@ -617,6 +619,7 @@ const GroupPage: React.FC = () => {
                                     expense={selected}
                                     currentUserId={user?.id}
                                     payerName={payerName}
+                                    refreshKey={refreshGeneration}
                                     onEdit={() => openExpenseDialog(selected.id, 'edit')}
                                     onDelete={() => openExpenseDialog(selected.id, 'delete')}
                                 />
@@ -714,13 +717,16 @@ const GroupPage: React.FC = () => {
 
             <div className="flex-1 overflow-auto px-4 pb-4">
                 {mobileTab === 'expenses' && (
-                    <GroupExpenseList
-                        variant="full"
-                        expenses={expenses}
-                        currentUserId={user?.id}
-                        payerName={payerName}
-                        onSelect={handleSelect}
-                    />
+                    <>
+                        <GroupExpenseList
+                            variant="full"
+                            expenses={expenses}
+                            currentUserId={user?.id}
+                            payerName={payerName}
+                            onSelect={handleSelect}
+                        />
+                        <DeletedExpensesLink to={`/groups/${id}/deleted`} />
+                    </>
                 )}
                 {mobileTab === 'balances' && (
                     <div className="pt-3">
