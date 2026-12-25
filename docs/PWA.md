@@ -47,6 +47,7 @@ Background sync for pending operations:
 - A final refusal (4xx), or three failures, marks the change failed. The status bar says so and offers *Try again* and *Discard*
 - Runs in one tab at a time (Web Locks), and only sends changes belonging to whoever is signed in
 - Handles conflict resolution
+- When a run finishes, `AppDataContext` sees `lastSync` change and calls `refreshAll()`, so the open screen shows what was just sent
 
 A change whose response never arrived is sent again, so it can end up saved twice. The API has no idempotency key; a duplicate is visible and deletable, where a dropped change is neither.
 
@@ -131,7 +132,7 @@ around the shell's routed content on mobile.
 `useExpenseFeed`, `useSettlement`, `useTabs`, the person page — put it in
 their fetch effect's dependencies, so a mutation recorded anywhere (the
 shell's add-expense modal behind the FAB, a settlement on `/settle`, an edit
-from the activity feed, a pull to refresh) reaches the screen showing the
+from the activity feed, a pull to refresh, a finished offline sync) reaches the screen showing the
 affected data without it remounting. The group Spending summary
 (`SummarySection`) follows it too, receiving the generation as a prop from
 `GroupPage`. Two surfaces stay out on purpose: `TabBoardPage` polls on its

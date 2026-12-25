@@ -19,6 +19,9 @@ vi.mock('../../AuthContext', () => ({
     useAuth: () => ({ user: { id: 1, full_name: 'Maya Lin', default_currency: 'USD' } }),
 }));
 
+const sync = vi.hoisted(() => ({ lastSync: null as number | null }));
+vi.mock('../SyncContext', () => ({ useSync: () => sync }));
+
 /** Shows the generation and offers the refresh, like a screen would. */
 function Probe() {
     const { refreshGeneration, refreshAll, loading } = useAppData();
@@ -32,6 +35,7 @@ function Probe() {
 }
 
 beforeEach(() => {
+    sync.lastSync = null;
     getFriends.mockReset().mockResolvedValue([]);
     getGroups.mockReset().mockResolvedValue([]);
     getBalances.mockReset().mockResolvedValue({ balances: [] });
@@ -63,5 +67,21 @@ describe('AppDataContext refresh generation', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
         await waitFor(() => expect(screen.getByTestId('generation')).toHaveTextContent('2'));
         expect(getGroups).toHaveBeenCalledTimes(3);
+    });
+
+    it('refreshes once when a sync finishes, so changes made offline appear', async () => {
+        const tree = () => (
+            <AppDataProvider>
+                <Probe />
+            </AppDataProvider>
+        );
+        const { rerender } = render(tree());
+        await waitFor(() => expect(screen.getByTestId('loading')).toHaveTextContent('false'));
+
+        sync.lastSync = 1000;
+        rerender(tree());
+        await waitFor(() => expect(getGroups).toHaveBeenCalledTimes(2));
+        rerender(tree());
+        expect(screen.getByTestId('generation')).toHaveTextContent('1');
     });
 });

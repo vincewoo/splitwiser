@@ -83,3 +83,21 @@ describe('SettleUpModal Venmo hand-off', () => {
         screen.getByRole('button', { name: 'Save' });
     });
 });
+
+describe('SettleUpModal while the app refreshes behind it', () => {
+    it('keeps what has been typed when the friends list is fetched again', () => {
+        const modal = (list: typeof friends) => (
+            <SettleUpModal
+                isOpen
+                onClose={() => {}}
+                onSettled={() => {}}
+                friends={list}
+                preselectedFriendId={2}
+            />
+        );
+        const { rerender } = render(modal(friends));
+        typeAmount('42.35');
+        rerender(modal(friends.map((friend) => ({ ...friend }))));
+        expect(screen.getByLabelText('Amount')).toHaveValue('42.35');
+    });
+});

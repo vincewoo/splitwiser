@@ -9,6 +9,8 @@ const simplifyDebts = vi.fn();
 const createExpense = vi.fn();
 const getGroup = vi.fn();
 const getGroups = vi.fn();
+vi.mock('../../contexts/SyncContext', () => ({ useSync: () => ({ lastSync: null }) }));
+
 vi.mock('../../services/api', () => ({
     api: {
         expenses: { create: (...args: unknown[]) => createExpense(...args) },

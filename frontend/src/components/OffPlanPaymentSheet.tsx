@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Check } from '@phosphor-icons/react';
 import { Button, Notice, Sheet } from './ui';
 import { CONTROL_CLASS } from './ui/controlClass';
@@ -90,12 +90,18 @@ const OffPlanPaymentSheet: React.FC<OffPlanPaymentSheetProps> = ({
     const people = current && 'people' in current ? current.people : null;
     const loadFailed = current !== null && 'failed' in current;
 
+    // `loadPeople` changes with every refresh. That reloads the roster, but must
+    // not put the default payer back over the one already picked.
+    const defaultsSetFor = useRef<number | null>(null);
+
     useEffect(() => {
         let cancelled = false;
         loadPeople(groupId)
             .then((loaded) => {
                 if (cancelled) return;
                 setRoster({ groupId, people: loaded });
+                if (defaultsSetFor.current === groupId) return;
+                defaultsSetFor.current = groupId;
                 // Keep "you" as the payer where possible, and pick the first
                 // other person as the payee so the form is one field from done.
                 const you = loaded.find((p) => !p.isGuest && p.userId === youId);

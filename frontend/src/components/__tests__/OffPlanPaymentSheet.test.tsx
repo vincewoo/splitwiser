@@ -207,3 +207,34 @@ describe('OffPlanPaymentSheet', () => {
         expect(screen.getByRole('button', { name: 'Recording…' })).toBeDisabled();
     });
 });
+
+describe('OffPlanPaymentSheet while the app refreshes behind it', () => {
+    it('keeps the people already picked when the roster is loaded again', async () => {
+        const { rerender } = open();
+        await ready();
+        pick('Paid by', 'u3');
+        pick('Paid to', 'u1');
+        typeAmount('12.50');
+
+        const reload = vi.fn(async () => [...tahoe]);
+        rerender(
+            <OffPlanPaymentSheet
+                groups={groups}
+                loadPeople={reload}
+                youId={ME}
+                onClose={onClose}
+                onRecord={onRecord}
+            />
+        );
+        await waitFor(() => expect(reload).toHaveBeenCalled());
+        await reload.mock.results[0].value;
+        await ready();
+
+        fireEvent.click(record());
+        expect(onRecord.mock.calls[0][0]).toMatchObject({
+            payer: { userId: 3 },
+            payee: { userId: 1 },
+            cents: 1250,
+        });
+    });
+});
