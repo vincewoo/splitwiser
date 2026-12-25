@@ -19,10 +19,12 @@ interface EditGroupModalProps {
     isOpen: boolean;
     onClose: () => void;
     group: Group;
+    /** Asked for, not done: the caller confirms before anything is deleted. */
+    onDelete: () => void;
     onGroupUpdated: (group: { id: number; name: string; created_by_id: number; default_currency: string; icon?: string | null }) => void;
 }
 
-const EditGroupModal: React.FC<EditGroupModalProps> = ({ isOpen, onClose, group, onGroupUpdated }) => {
+const EditGroupModal: React.FC<EditGroupModalProps> = ({ isOpen, onClose, group, onDelete, onGroupUpdated }) => {
     const { sortedCurrencies, recordCurrencyUsage } = useCurrencyPreferences();
     const [name, setName] = useState(group.name);
     const [currency, setCurrency] = useState(group.default_currency || 'USD');
@@ -91,10 +93,10 @@ const EditGroupModal: React.FC<EditGroupModalProps> = ({ isOpen, onClose, group,
                 ref={dialogRef}
                 role="dialog"
                 aria-modal="true"
-                aria-label="Edit group"
+                aria-label="Group settings"
                 className="bg-sw-surface text-sw-text p-5 rounded-sw-card-lg shadow-[0_0_0_1px_var(--sw-line)] w-full max-w-sm"
             >
-                <h2 className="sw-heading text-[17px] mb-4">Edit group</h2>
+                <h2 className="sw-heading text-[17px] mb-4">Group settings</h2>
                 <form onSubmit={handleSubmit}>
                     <div className="mb-4">
                         <label
@@ -150,6 +152,14 @@ const EditGroupModal: React.FC<EditGroupModalProps> = ({ isOpen, onClose, group,
                     )}
 
                     <div className="flex justify-end gap-2">
+                        <Button
+                            variant="ghost"
+                            onClick={onDelete}
+                            disabled={isSubmitting}
+                            className="mr-auto text-sw-neg"
+                        >
+                            Delete group
+                        </Button>
                         <Button variant="ghost" onClick={onClose} disabled={isSubmitting}>
                             Cancel
                         </Button>

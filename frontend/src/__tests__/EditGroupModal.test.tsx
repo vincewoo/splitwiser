@@ -8,7 +8,7 @@ vi.mock('../services/api', () => ({ api: { groups: { update: vi.fn() } } }));
 const cabin = { id: 7, name: 'Cabin', default_currency: 'USD', created_by_id: 1 } as Group;
 
 const modal = (group: Group, isOpen = true) => (
-    <EditGroupModal isOpen={isOpen} onClose={() => {}} group={group} onGroupUpdated={() => {}} />
+    <EditGroupModal isOpen={isOpen} onClose={() => {}} onDelete={() => {}} group={group} onGroupUpdated={() => {}} />
 );
 
 describe('EditGroupModal', () => {

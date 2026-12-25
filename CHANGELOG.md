@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **Group settings on desktop**: The person who created a group can now change
+  its name, icon and currency on a computer, not only on a phone. Members who
+  could never save those changes no longer see the button.
+- **Deleting a group**: Group settings has a *Delete group* button. It says when
+  the group isn't settled up, and what happens to its expenses.
 - **Pull to refresh**: drag down from the top of any screen on mobile to
   refresh it. The installed app owns the viewport, so the browser's own
   pull-to-refresh never fired.
