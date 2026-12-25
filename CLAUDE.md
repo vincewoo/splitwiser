@@ -38,6 +38,7 @@ Splitwiser is a Splitwise clone for expense splitting among friends and groups. 
 - `backend/utils/guest_merge.py` - Folding a guest's history onto a user id, shared by claiming and owner-driven merging; sums colliding splits so one person never ends up twice on one expense
 - `backend/utils/email.py` - Brevo API email service for transactional emails
 - `backend/utils/summary.py` - Consumption aggregation primitive
+- `backend/utils/group_balances.py` - The balance rows a group shows, with the breakdown of who each person is settling for; shared by the member endpoint and the public share link so the two cannot disagree
 - `backend/utils/balance_sheet.py` - The settlement calculation as an auditable chain: item allocation, conversion, management folding, netting, simplification, plus self-checks that pin it against `/groups/{id}/balances`
 - `backend/utils/csv_export.py` - Sectioned CSV rendering, with the spreadsheet-formula guard and cents/decimal columns
 - `backend/utils/summary_cache.py` - Bounded in-memory TTL cache for public summary

@@ -59,6 +59,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- **Share links showing different balances from the app**: when two people were
+  set to settle up for each other, the public page moved both balances onto one
+  of them. It also ignored the choice to show everything in the group's
+  currency. Both views now come from the same calculation.
+- **Converted breakdowns at the wrong rate**: the amounts listed for people
+  somebody settles for were converted at a different exchange rate from the
+  balance beside them. They now use the rate stored with each expense.
 - **Offline changes no longer get lost**: reconnecting after the sign-in had
   expired, or closing the app mid-sync, could drop an expense without a word.
   Both now recover, and a change that really can't be saved says so.
