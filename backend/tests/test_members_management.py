@@ -225,6 +225,69 @@ class TestGuests:
         db_session.expire_all()
         assert db_session.query(models.GuestMember).get(guest["id"]).group_id == models.DELETED_GROUP_ID
 
+    @pytest.mark.parametrize("role", ["payer", "split", "item"])
+    def test_a_guest_on_an_expense_cannot_be_removed(
+        self, client, auth_headers, db_session, group_id, test_user, role
+    ):
+        """Removing them used to delete what they paid for and their splits."""
+        guest = add_guest(client, auth_headers, group_id)
+        me = {"user_id": test_user.id, "is_guest": False}
+        bob = {"user_id": guest["id"], "is_guest": True}
+        payer = bob if role == "payer" else me
+        sharer = me if role == "payer" else bob
+        payload = {
+            "description": "Fuel", "amount": 1000, "currency": "USD",
+            "date": "2026-01-01", "group_id": group_id,
+            "payer_id": payer["user_id"], "payer_is_guest": payer["is_guest"],
+            "split_type": "EQUAL", "splits": [{**sharer, "amount_owed": 1000}],
+        }
+        if role == "item":
+            payload.update(split_type="ITEMIZED", splits=[], items=[
+                {"description": "Fuel", "price": 1000, "is_tax_tip": False,
+                 "assignments": [bob]},
+            ])
+        created = client.post("/expenses", headers=auth_headers, json=payload)
+        assert created.status_code == 200, created.text
+        before = client.get(f"/groups/{group_id}/balances", headers=auth_headers).json()
+        assert before
+
+        response = client.delete(f"/groups/{group_id}/guests/{guest['id']}",
+                                 headers=auth_headers)
+
+        assert response.status_code == 409
+        assert "Bob is on 1 expense or payment" in response.json()["detail"]
+        assert client.get(f"/groups/{group_id}/balances", headers=auth_headers).json() == before
+        assert db_session.query(models.Expense).count() == 1
+
+    def test_a_member_with_the_same_id_does_not_block_removal(
+        self, client, auth_headers, group_id, test_user
+    ):
+        """Guest and user ids overlap; only the guest's own rows count."""
+        guest = add_guest(client, auth_headers, group_id)
+        assert guest["id"] == test_user.id
+        created = client.post("/expenses", headers=auth_headers, json={
+            "description": "Solo", "amount": 1000, "currency": "USD",
+            "date": "2026-01-01", "group_id": group_id, "payer_id": test_user.id,
+            "split_type": "EQUAL",
+            "splits": [{"user_id": test_user.id, "amount_owed": 1000}],
+        })
+        assert created.status_code == 200, created.text
+        assert client.delete(f"/groups/{group_id}/guests/{guest['id']}",
+                             headers=auth_headers).status_code == 200
+
+    def test_removing_a_guest_unlinks_whoever_they_settle_for(
+        self, client, auth_headers, db_session, group_id
+    ):
+        manager = add_guest(client, auth_headers, group_id, "Bob")
+        managed = add_guest(client, auth_headers, group_id, "Cy")
+        assert client.post(f"/groups/{group_id}/guests/{managed['id']}/manage",
+                           headers=auth_headers,
+                           json={"user_id": manager["id"], "is_guest": True}).status_code == 200
+        assert client.delete(f"/groups/{group_id}/guests/{manager['id']}",
+                             headers=auth_headers).status_code == 200
+        db_session.expire_all()
+        assert db_session.get(models.GuestMember, managed["id"]).managed_by_id is None
+
     def test_removing_a_guest_from_another_group_returns_404(
         self, client, auth_headers, group_id
     ):

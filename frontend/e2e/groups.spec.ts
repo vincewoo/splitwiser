@@ -94,6 +94,24 @@ test.describe('Groups', () => {
         await context.close();
     });
 
+    test('a guest on an expense is kept, and the sheet says why', async ({ page, signIn, usable, pageHealth }) => {
+        pageHealth.allowConsoleError(/409/);
+        const owner = await createUser('Gail Keeper');
+        const group = await createGroup(owner, 'Road Trip', { guests: ['Bob'] });
+        await addExpenseWithGuest(owner, group.id, 'Fuel', 6000, group.guestIds.Bob);
+        await signIn(owner, `/groups/${group.id}`);
+        await showGroupSection(page, 'People');
+
+        await page.getByRole('button', { name: 'Manage Bob · guest' }).click();
+        const sheet = page.getByRole('dialog');
+        await sheet.getByRole('button', { name: 'Remove from this group' }).click();
+        await sheet.getByRole('button', { name: 'Remove', exact: true }).click();
+
+        await expect(sheet.getByText(/Bob is on 1 expense or payment/)).toBeVisible();
+        await usable();
+        expect(await getShares(owner, group.id, 'Fuel')).toEqual({ 'Gail Keeper': 3000, Bob: 3000 });
+    });
+
     test('the owner merges a guest into the account that person joined with', async ({ page, signIn, usable }) => {
         const owner = await createUser('Gail Merger');
         const bob = await createUser('Bobby Tables');
