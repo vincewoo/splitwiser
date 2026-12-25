@@ -81,6 +81,52 @@ test.describe('Tabs', () => {
         await usable();
     });
 
+    test('a long receipt is scanned in parts into one bill', async ({ page, signIn, usable }) => {
+        const host = await createUser('Hana Host');
+        await signIn(host, '/');
+
+        // Two photos overlapping by a line, the totals on the second.
+        const parts = [
+            { items: DINER_ITEMS.slice(0, 2), tax: null, tip: null, total: null },
+            { items: DINER_ITEMS.slice(1), tax: 320, tip: null, total: 3520 },
+        ];
+        await page.route('**/ocr/scan-receipt', async (route) => {
+            const part = parts.shift()!;
+            await route.fulfill({
+                json: {
+                    ...part,
+                    items: part.items.map(item => ({ ...item, quantity: 1 })),
+                    receipt_image_path: `/static/receipts/part-${parts.length}.png`,
+                },
+            });
+        });
+
+        const scanner = await startSplitBill(page);
+        const readPart = async () => {
+            const chooser = page.waitForEvent('filechooser');
+            await scanner.getByRole('button', { name: 'Choose an image or PDF from your library' }).click();
+            await (await chooser).setFiles(RECEIPT);
+            await scanner.getByRole('button', { name: 'Read this receipt' }).click();
+            await expect(scanner.getByText('Does this look right?')).toBeVisible();
+        };
+
+        await readPart();
+        await scanner.getByRole('button', { name: 'Scan another part' }).click();
+        await expect(scanner.getByRole('button', { name: 'Back to 2 items' })).toBeVisible();
+        await usable();
+        await readPart();
+
+        await expect(scanner.getByText('1 line may be in both photos')).toBeVisible();
+        await usable();
+        await scanner.getByRole('button', { name: 'Remove the repeat' }).click();
+        await expect(scanner.getByText('3 items')).toBeVisible();
+        await expect(scanner.getByText(/the receipt total/)).toHaveCount(0);
+        await scanner.getByRole('button', { name: 'Next — who had what' }).click();
+
+        const where = page.getByRole('dialog', { name: 'Open a tab' });
+        await expect(where.getByText(/^3 lines from the receipt/)).toBeVisible();
+    });
+
     test('a guest claims their items from the link and the host sees it without reloading', async ({ browser, page, signIn, usable }) => {
         const host = await createUser('Hana Host');
         const tab = await openTab(host, 'E2E Diner', DINER_ITEMS, { tax: 320, tip: 640 });

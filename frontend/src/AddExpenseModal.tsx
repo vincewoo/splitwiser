@@ -325,8 +325,10 @@ const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
         }
     };
 
-    const handleScannedItems = (items: { description: string, price: number }[], receiptPath?: string, taxCents?: number | null, tipCents?: number | null, totalCents?: number | null) => {
-        setScannedItems(items);
+    const handleScannedItems = (items: { description: string, price: number }[], receiptPath?: string, taxCents?: number | null, tipCents?: number | null, totalCents?: number | null, addToExisting = false) => {
+        // Another part of the same bill keeps the lines already here, and who
+        // was put on them; the scanner has folded their amounts into its own.
+        setScannedItems(prev => (addToExisting ? [...prev, ...items] : items));
         if (receiptPath) setReceiptImagePath(receiptPath);
         setScannedReceiptTotal(totalCents != null && totalCents > 0 ? totalCents : null);
         setOcrWarningDismissed(false);
@@ -339,7 +341,10 @@ const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
             assignments: []
         }));
 
-        itemizedExpense.setItemizedItems(newItems);
+        const allItems = addToExisting
+            ? [...itemizedExpense.itemizedItems, ...newItems]
+            : newItems;
+        itemizedExpense.setItemizedItems(allItems);
         itemizedExpense.setTaxAmount(taxCents != null && taxCents > 0 ? (taxCents / 100).toFixed(2) : '');
         itemizedExpense.setTipAmount(tipCents != null && tipCents > 0 ? (tipCents / 100).toFixed(2) : '');
 
@@ -348,7 +353,7 @@ const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
         if (totalCents != null && totalCents > 0) {
             setAmount((totalCents / 100).toFixed(2));
         } else {
-            const itemTotal = newItems.reduce((acc, item) => acc + item.price, 0);
+            const itemTotal = allItems.reduce((acc, item) => acc + item.price, 0);
             setAmount(((itemTotal + (taxCents ?? 0) + (tipCents ?? 0)) / 100).toFixed(2));
         }
         // Only a placeholder: a name typed before scanning is the user's, and
@@ -813,6 +818,13 @@ const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                 <ReceiptScanner
                     onItemsDetected={handleScannedItems}
                     onClose={() => setShowScanner(false)}
+                    existing={{
+                        items: itemizedExpense.itemizedItems,
+                        tax: typedCents(itemizedExpense.taxAmount) || null,
+                        tip: typedCents(itemizedExpense.tipAmount) || null,
+                        total: scannedReceiptTotal,
+                        receiptPath: receiptImagePath ?? '',
+                    }}
                 />
             )}
             {showParticipantSelector && (

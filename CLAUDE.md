@@ -76,7 +76,7 @@ Splitwiser is a Splitwise clone for expense splitting among friends and groups. 
 - `frontend/src/utils/settleAmount.ts` - what a typed settle-up figure means against the suggested one (full / partial / over) and the copy that says so; `settlementExpense` is the one place a settlement expense is shaped
 
 **Feature Components:**
-- `frontend/src/ReceiptScanner.tsx` - LLM-based receipt scanning (upload → AI scan → review items)
+- `frontend/src/ReceiptScanner.tsx` - LLM-based receipt scanning (upload → AI scan → review items), including a long receipt in several photos; how parts combine is in `utils/receiptParts.ts`
 - `frontend/src/components/ReceiptViewer.tsx` - the scanned bill itself: a thumbnail that expands to full size in place, with a fit/actual-size toggle. Shared by the expense detail modal, the desktop expense pane and both tab boards; PDFs are offered as a link since they cannot go in an `<img>`
 - `frontend/src/components/expense/ExpenseItemList.tsx` - Itemized expense UI with per-item splits
 - `frontend/src/components/group/GroupPersonSheet.tsx` - Per-person actions in a group: claim a guest, merge a guest into a member's account (owner only), fold a balance into a manager, remove, send a friend request

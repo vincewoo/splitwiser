@@ -6,6 +6,7 @@ import {
     ClipboardText,
     FilePdf,
     ImageSquare,
+    Plus,
     Sparkle,
     Trash,
     WarningCircle,
@@ -14,10 +15,12 @@ import {
 import { fetchWithAuth, getApiUrl } from './api';
 import { useSync } from './contexts/SyncContext';
 import { compressImage } from './utils/imageCompression';
-import { Button } from './components/ui';
+import { Button, SegmentedControl } from './components/ui';
 import { useStagedReveal } from './hooks/useStagedReveal';
 import { useModalDialog } from './hooks/useModalDialog';
 import { reconcileReceipt } from './utils/receiptReconciliation';
+import { countRepeatedLines, mergeReceiptAmounts } from './utils/receiptParts';
+import type { ReceiptPart } from './utils/receiptParts';
 
 // Synthesize a filename for a clipboard blob that usually has none.
 // e.g. image/png -> pasted-receipt.png (defaults to png).
@@ -68,14 +71,30 @@ async function imageFileFromAsyncClipboard(items: ClipboardItems): Promise<File 
 }
 
 interface ReceiptScannerProps {
-    onItemsDetected: (items: { description: string; price: number }[], receiptPath?: string, taxCents?: number | null, tipCents?: number | null, totalCents?: number | null) => void;
+    /**
+     * The lines just scanned, with the tax, tip and total of the whole bill.
+     * `addToExisting` says whether those lines join the ones passed as
+     * `existing` (whose amounts are then already folded in) or replace them.
+     */
+    onItemsDetected: (items: { description: string; price: number }[], receiptPath?: string, taxCents?: number | null, tipCents?: number | null, totalCents?: number | null, addToExisting?: boolean) => void;
     onClose: () => void;
+    /** What the bill already holds, when scanning into one that has lines. */
+    existing?: ReceiptPart | null;
 }
 
 interface ScannedItem {
     description: string;
     price: number;       // cents
     quantity: number;
+    /** Also at the end of the part before, so perhaps caught by both photos. */
+    repeated?: boolean;
+}
+
+/** A reviewed part, put aside while the next one is photographed. */
+interface KeptPart extends ReceiptPart<ScannedItem> {
+    image: File | null;
+    /** The parts before it, so going back lands exactly where you left. */
+    previous: KeptPart | null;
 }
 
 interface ScanResult {
@@ -92,9 +111,11 @@ interface ScanResult {
  */
 type Phase = 'capture' | 'reading' | 'review';
 
+const countLabel = (count: number) => `${count} ${count === 1 ? 'item' : 'items'}`;
+
 const formatCents = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
-const ReceiptScanner: React.FC<ReceiptScannerProps> = ({ onItemsDetected, onClose }) => {
+const ReceiptScanner: React.FC<ReceiptScannerProps> = ({ onItemsDetected, onClose, existing = null }) => {
     const dialogRef = useModalDialog<HTMLDivElement>(onClose);
     const { isOnline } = useSync();
     const [phase, setPhase] = useState<Phase>('capture');
@@ -110,6 +131,13 @@ const ReceiptScanner: React.FC<ReceiptScannerProps> = ({ onItemsDetected, onClos
     const [tip, setTip] = useState<number | null>(null);
     const [total, setTotal] = useState<number | null>(null);
     const [receiptImagePath, setReceiptImagePath] = useState<string>('');
+
+    // A long receipt is scanned in parts: these are the ones already reviewed.
+    const [kept, setKept] = useState<KeptPart | null>(null);
+    // Scanning into a bill that has lines adds to it unless told otherwise.
+    const hasExisting = existing !== null && existing.items.length > 0;
+    const [addToExisting, setAddToExisting] = useState(true);
+    const base = hasExisting && addToExisting ? existing : null;
 
     // What the tax and tip inputs show. Kept as strings so a half-typed value
     // ("3." mid-edit) survives; `tax`/`tip` above stay the parsed cents that
@@ -139,6 +167,9 @@ const ReceiptScanner: React.FC<ReceiptScannerProps> = ({ onItemsDetected, onClos
     const mountedRef = useRef(true);
     // Mirrors `loading` so the captured paste closure can re-check it per event.
     const loadingRef = useRef(false);
+    // Identifies the scan being waited for, so a cancelled one that answers late
+    // cannot write its amounts over another part's.
+    const scanIdRef = useRef(0);
     // Prevents overlapping clipboard.read() calls from a double-clicked button.
     const pastingRef = useRef(false);
 
@@ -175,9 +206,14 @@ const ReceiptScanner: React.FC<ReceiptScannerProps> = ({ onItemsDetected, onClos
     // Revoke the last preview object URL on unmount so closing the modal mid-flow
     // doesn't leak it, and flag the component as unmounted so async continuations
     // (clipboard.read) bail out instead of touching state.
-    useEffect(() => () => {
-        mountedRef.current = false;
-        revokePreviewUrl();
+    useEffect(() => {
+        // Set here, not only at declaration: StrictMode runs this cleanup once
+        // on a component that then stays mounted.
+        mountedRef.current = true;
+        return () => {
+            mountedRef.current = false;
+            revokePreviewUrl();
+        };
     }, [revokePreviewUrl]);
 
     // Keyboard paste (Cmd/Ctrl+V): active only while capturing and idle, so
@@ -199,10 +235,16 @@ const ReceiptScanner: React.FC<ReceiptScannerProps> = ({ onItemsDetected, onClos
     // Hand over to review once the response has landed and finished revealing.
     useEffect(() => {
         if (phase !== 'reading' || loading || !incoming || revealing) return;
-        setItems(incoming);
+        const keptItems = kept?.items ?? [];
+        const repeated = countRepeatedLines([...(base?.items ?? []), ...keptItems], incoming);
+        setItems([
+            // Repeats are only ever flagged against the photo just taken.
+            ...keptItems.map(item => ({ ...item, repeated: false })),
+            ...incoming.map((item, i) => ({ ...item, repeated: i < repeated })),
+        ]);
         setIncoming(null);
         setPhase('review');
-    }, [phase, loading, incoming, revealing]);
+    }, [phase, loading, incoming, revealing, kept, base]);
 
     const handlePasteFromClipboard = async () => {
         if (!navigator.clipboard?.read) {
@@ -231,8 +273,19 @@ const ReceiptScanner: React.FC<ReceiptScannerProps> = ({ onItemsDetected, onClos
         }
     };
 
+    /** Tax and tip together with the text their inputs show. */
+    const showAmounts = (nextTax: number | null, nextTip: number | null) => {
+        setTax(nextTax);
+        setTip(nextTip);
+        setTaxInput(nextTax != null ? (nextTax / 100).toFixed(2) : '');
+        setTipInput(nextTip != null ? (nextTip / 100).toFixed(2) : '');
+    };
+
     const handleScan = async () => {
         if (!image) return;
+
+        const scanId = ++scanIdRef.current;
+        const isCurrent = () => mountedRef.current && scanIdRef.current === scanId;
 
         setLoading(true);
         loadingRef.current = true;
@@ -258,29 +311,42 @@ const ReceiptScanner: React.FC<ReceiptScannerProps> = ({ onItemsDetected, onClos
             }
 
             const data: ScanResult = await response.json();
+            if (!isCurrent()) return;
 
-            if (!data.items || data.items.length === 0) {
+            const found = data.items ?? [];
+            // The last part of a long receipt can be nothing but the totals.
+            const before = kept ?? base;
+            const isTotalsOnly = before !== null && !!(data.tax || data.tip || data.total);
+            if (found.length === 0 && !isTotalsOnly) {
                 throw new Error('No items detected on the receipt. Please try a clearer photo.');
             }
 
-            setTax(data.tax);
-            setTip(data.tip);
-            setTaxInput(data.tax != null ? (data.tax / 100).toFixed(2) : '');
-            setTipInput(data.tip != null ? (data.tip / 100).toFixed(2) : '');
-            setTotal(data.total);
-            setReceiptImagePath(data.receipt_image_path);
+            const amounts = mergeReceiptAmounts(before, {
+                tax: data.tax,
+                tip: data.tip,
+                total: data.total,
+                receiptPath: data.receipt_image_path,
+            });
+            showAmounts(amounts.tax, amounts.tip);
+            setTotal(amounts.total);
+            setReceiptImagePath(amounts.receiptPath);
             // Reveal the response rather than dropping it in all at once.
-            setIncoming(data.items);
+            setIncoming(found);
         } catch (err) {
+            if (!isCurrent()) return;
             setError(err instanceof Error ? err.message : 'Failed to scan receipt');
             setPhase('capture');
         } finally {
-            setLoading(false);
-            loadingRef.current = false;
+            if (isCurrent()) {
+                setLoading(false);
+                loadingRef.current = false;
+            }
         }
     };
 
-    const reconciliation = reconcileReceipt(items, tax, tip, total);
+    const reconciliation = reconcileReceipt([...(base?.items ?? []), ...items], tax, tip, total);
+    const baseSum = (base?.items ?? []).reduce((sum, item) => sum + item.price, 0);
+    const repeatedCount = items.filter(item => item.repeated).length;
 
     const handleConfirm = () => {
         const finalItems = items.map(item => ({
@@ -293,7 +359,8 @@ const ReceiptScanner: React.FC<ReceiptScannerProps> = ({ onItemsDetected, onClos
             receiptImagePath,
             tax,
             tip,
-            total
+            total,
+            base !== null
         );
     };
 
@@ -303,12 +370,43 @@ const ReceiptScanner: React.FC<ReceiptScannerProps> = ({ onItemsDetected, onClos
     };
 
     // Retake returns to capture while keeping the selected image and its live
-    // preview, so it must NOT revoke the object URL.
+    // preview, so it must NOT revoke the object URL. Parts reviewed before this
+    // one stay kept; only the photo in hand is being redone.
     const handleRetake = () => {
+        scanIdRef.current++;
+        setLoading(false);
+        loadingRef.current = false;
         setPhase('capture');
         setItems([]);
         setIncoming(null);
+        setEditingIndex(null);
         setError('');
+    };
+
+    /** Put what is on screen aside and photograph the next part of the receipt. */
+    const handleNextPart = () => {
+        setKept({ items, tax, tip, total, receiptPath: receiptImagePath, image, previous: kept });
+        revokePreviewUrl();
+        setImage(null);
+        setImageUrl('');
+        setIsPdf(false);
+        setItems([]);
+        setEditingIndex(null);
+        setError('');
+        setPhase('capture');
+    };
+
+    /** There was no next part after all: return to the review it was opened from. */
+    const handleBackToReview = () => {
+        if (!kept) return;
+        if (kept.image) loadFile(kept.image);
+        setItems(kept.items);
+        showAmounts(kept.tax, kept.tip);
+        setTotal(kept.total);
+        setReceiptImagePath(kept.receiptPath);
+        setKept(kept.previous);
+        setError('');
+        setPhase('review');
     };
 
     // Inline editing
@@ -355,6 +453,15 @@ const ReceiptScanner: React.FC<ReceiptScannerProps> = ({ onItemsDetected, onClos
         if (editingIndex === index) setEditingIndex(null);
     };
 
+    const removeRepeated = () => {
+        setItems(prev => prev.filter(item => !item.repeated));
+        setEditingIndex(null);
+    };
+
+    const keepRepeated = () => {
+        setItems(prev => prev.map(item => ({ ...item, repeated: false })));
+    };
+
     /** One-tap fix for a shortfall: book the difference as its own line. */
     const addDifferenceAsItem = () => {
         if (reconciliation.delta === null || reconciliation.delta <= 0) return;
@@ -392,8 +499,37 @@ const ReceiptScanner: React.FC<ReceiptScannerProps> = ({ onItemsDetected, onClos
                             >
                                 <X size={22} />
                             </button>
-                            <div className="text-base font-medium">Scan a receipt</div>
+                            <div className="text-base font-medium">
+                                {kept ? 'Scan the next part' : 'Scan a receipt'}
+                            </div>
+                            {kept && (
+                                <Button
+                                    variant="ghost"
+                                    onClick={handleBackToReview}
+                                    className="ml-auto text-[13px]"
+                                >
+                                    Back to {countLabel(kept.items.length)}
+                                </Button>
+                            )}
                         </div>
+
+                        {hasExisting && !kept && (
+                            <div className="px-[18px] pb-3 flex-none">
+                                <SegmentedControl
+                                    label="What to do with the items already here"
+                                    options={[
+                                        {
+                                            value: 'add',
+                                            label: `Add to the ${countLabel(existing.items.length)}`,
+                                        },
+                                        { value: 'replace', label: 'Start over' },
+                                    ]}
+                                    value={addToExisting ? 'add' : 'replace'}
+                                    onChange={value => setAddToExisting(value === 'add')}
+                                    fill
+                                />
+                            </div>
+                        )}
 
                         <div className="flex-1 min-h-0 mx-3.5 rounded-[18px] overflow-hidden bg-sw-sunk flex items-center justify-center relative">
                             {imageUrl ? (
@@ -452,17 +588,22 @@ const ReceiptScanner: React.FC<ReceiptScannerProps> = ({ onItemsDetected, onClos
                                 </p>
                             )}
                             <p className="text-xs text-sw-dim">
-                                Long receipt? Photograph it in parts and add the lines from each.
+                                {kept
+                                    ? 'Overlap the last photo a little. Lines caught twice are pointed out.'
+                                    : 'Long receipt? Read the first part, then add the next one.'}
                             </p>
                         </div>
 
                         {/* Library / shutter / paste — the three capture routes as peers. */}
                         <div className="px-7 pb-3.5 flex items-center justify-between flex-none">
+                            {/* Opened by the buttons below, which carry the names. */}
                             <input
                                 ref={fileInputRef}
                                 type="file"
                                 accept="image/*,application/pdf"
                                 onChange={handleImageChange}
+                                tabIndex={-1}
+                                aria-hidden="true"
                                 className="sr-only"
                             />
                             <input
@@ -471,6 +612,8 @@ const ReceiptScanner: React.FC<ReceiptScannerProps> = ({ onItemsDetected, onClos
                                 accept="image/*"
                                 capture="environment"
                                 onChange={handleImageChange}
+                                tabIndex={-1}
+                                aria-hidden="true"
                                 className="sr-only"
                             />
 
@@ -669,10 +812,44 @@ const ReceiptScanner: React.FC<ReceiptScannerProps> = ({ onItemsDetected, onClos
                                 </div>
                             )}
 
+                        {repeatedCount > 0 && (
+                            <div className="px-4 pb-3 flex-none">
+                                <div className="bg-sw-surface rounded-[14px] px-3.5 py-3 shadow-[0_0_0_1px_var(--sw-line)]">
+                                    <div className="text-[13.5px] font-medium mb-1">
+                                        {repeatedCount === 1
+                                            ? '1 line may be in both photos'
+                                            : `${repeatedCount} lines may be in both photos`}
+                                    </div>
+                                    <div className="text-[12.5px] text-sw-muted mb-2.5">
+                                        {items
+                                            .filter(item => item.repeated)
+                                            .map(item => item.description)
+                                            .join(', ')}
+                                    </div>
+                                    <div className="flex gap-2">
+                                        <Button
+                                            variant="primary"
+                                            onClick={removeRepeated}
+                                            className="min-h-[38px] text-[12.5px]"
+                                        >
+                                            Remove {repeatedCount === 1 ? 'the repeat' : 'the repeats'}
+                                        </Button>
+                                        <Button
+                                            variant="secondary"
+                                            onClick={keepRepeated}
+                                            className="min-h-[38px] text-[12.5px]"
+                                        >
+                                            Keep {repeatedCount === 1 ? 'it' : 'them'}
+                                        </Button>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
                         <div className="flex-1 min-h-0 overflow-auto px-4">
                             <div className="flex items-center gap-2 pt-0.5 pb-2">
                                 <div className="text-[11px] uppercase tracking-[0.09em] text-sw-dim">
-                                    {items.length} {items.length === 1 ? 'item' : 'items'}
+                                    {countLabel(items.length)}
                                 </div>
                                 <div className="ml-auto text-xs text-sw-dim">
                                     Tap any line to fix it
@@ -765,10 +942,16 @@ const ReceiptScanner: React.FC<ReceiptScannerProps> = ({ onItemsDetected, onClos
                         </div>
 
                         <div className="px-4 pt-3 pb-3.5 bg-sw-sunk border-t border-sw-line flex-none">
+                            {base && (
+                                <div className="flex justify-between text-[12.5px] text-sw-muted mb-0.5">
+                                    <span>Already added ({countLabel(base.items.length)})</span>
+                                    <span className="sw-num">{formatCents(baseSum)}</span>
+                                </div>
+                            )}
                             <div className="flex justify-between text-[12.5px] text-sw-muted mb-0.5">
-                                <span>Items</span>
+                                <span>{base ? 'New items' : 'Items'}</span>
                                 <span className="sw-num">
-                                    {formatCents(reconciliation.itemsSum)}
+                                    {formatCents(reconciliation.itemsSum - baseSum)}
                                 </span>
                             </div>
                             {/*
@@ -818,10 +1001,19 @@ const ReceiptScanner: React.FC<ReceiptScannerProps> = ({ onItemsDetected, onClos
                                 </div>
                             )}
                             <Button
+                                variant="secondary"
+                                block
+                                onClick={handleNextPart}
+                                icon={<Plus size={15} />}
+                                className="min-h-[42px] mb-2"
+                            >
+                                Scan another part
+                            </Button>
+                            <Button
                                 variant="primary"
                                 block
                                 onClick={handleConfirm}
-                                disabled={items.length === 0}
+                                disabled={items.length === 0 && !base}
                                 className="min-h-[46px]"
                             >
                                 Next — who had what

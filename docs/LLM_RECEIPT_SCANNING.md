@@ -90,9 +90,12 @@ System prompt rules:
 - Upload: file picker (accepts images and PDFs); images get an inline preview and are compressed before upload, PDFs show a file-name placeholder and are uploaded as-is
 - Review: editable item list (tap to edit inline), inline tax and tip inputs (always visible, prefilled from the scan; clearing one means "not on the receipt", and negative input is clamped to zero), total, collapsible receipt image
 - Passes items + tax + tip + total to `AddExpenseModal` via `onItemsDetected` callback
+- A long receipt can be scanned in parts: "Scan another part" on the review step puts the reviewed lines aside, reads the next photo and shows the lot together. Each part is its own scan call. `utils/receiptParts.ts` holds the rules: lines are added, while tax, tip and total come from whichever photo shows them (the newer if both do) and are never summed. Lines repeated across the join of two photos are flagged for the user to remove or keep. A later part may hold nothing but the totals
+- Only one receipt image is stored per expense or tab, so a bill scanned in parts keeps the photo showing the total, or the first if none does
 
 **AddExpenseModal** (`frontend/src/AddExpenseModal.tsx`):
 - `handleScannedItems` receives items, tax, tip, and total from scanner
+- Scanning into a form that already has lines adds to them, keeping who is assigned to each; "Start over" on the capture screen replaces them instead. The form passes what it holds as the scanner's `existing` prop, so the review step reconciles the whole bill
 - Sets itemized items, tax amount, tip amount, and total directly from receipt
 - Uses receipt's `total_cents` as expense amount (avoids rounding errors from recomputing)
 - Keeps the receipt total and reconciles it against the current items, tax and tip on every render: the warning states how far under or over the bill is, shrinks as lines are fixed, and goes once they add up. Dismissing hides it until the next scan; a scan with no total shows none
