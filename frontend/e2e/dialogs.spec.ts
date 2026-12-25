@@ -81,6 +81,13 @@ const DIALOGS: DialogCase[] = [
         },
     },
     {
+        name: 'Share group',
+        open: async page => {
+            await page.getByRole('button', { name: 'Share', exact: true }).click();
+            return page.getByRole('dialog', { name: 'Share group' });
+        },
+    },
+    {
         name: 'Group settle up',
         open: async page => {
             await page.getByRole('button', { name: 'Settle up' }).first().click();

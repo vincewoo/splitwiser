@@ -1,6 +1,7 @@
 """Groups router: create, read, update, delete groups."""
 
 import json
+import uuid
 from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -198,6 +199,8 @@ def get_group(
         created_by_id=group.created_by_id,
         default_currency=group.default_currency,
         icon=group.icon,
+        share_link_id=group.share_link_id,
+        is_public=group.is_public,
         members=members,
         guests=guests_with_manager_names
     )
@@ -256,8 +259,10 @@ def share_group(
     verify_group_membership(db, group_id, current_user.id)
     group = get_group_or_404(db, group_id)
 
-    if not group.share_link_id:
-        import uuid
+    # A link that was turned off stays dead: sharing again mints a new id rather
+    # than reviving the old URL for everyone who still has it. While the link is
+    # on, sharing is idempotent and hands back the same one.
+    if not group.is_public or not group.share_link_id:
         group.share_link_id = str(uuid.uuid4())
 
     group.is_public = True

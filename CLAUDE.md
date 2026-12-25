@@ -80,6 +80,7 @@ Splitwiser is a Splitwise clone for expense splitting among friends and groups. 
 - `frontend/src/components/ReceiptViewer.tsx` - the scanned bill itself: a thumbnail that expands to full size in place, with a fit/actual-size toggle. Shared by the expense detail modal, the desktop expense pane and both tab boards; PDFs are offered as a link since they cannot go in an `<img>`
 - `frontend/src/components/expense/ExpenseItemList.tsx` - Itemized expense UI with per-item splits
 - `frontend/src/components/group/GroupPersonSheet.tsx` - Per-person actions in a group: claim a guest, merge a guest into a member's account (owner only), fold a balance into a manager, remove, send a friend request
+- `frontend/src/components/group/GroupShareSheet.tsx` - A group's share link: turn on, copy, send, turn off. Any member; opening it changes nothing
 - `frontend/src/components/AddPersonSheet.tsx` - Add a friend by email
 - `frontend/src/components/SettleAmountSheet.tsx` - recording a suggested payment for a different figure (rounded, partial, or over); opened by "Different amount…" on `/settle` and in Simplify Debts
 - `frontend/src/components/OffPlanPaymentSheet.tsx` - recording a payment the plan never suggested: any two people in a group, guests included, with a group picker on `/settle`
@@ -289,6 +290,7 @@ ALTER TABLE table_name ADD COLUMN column_name TYPE DEFAULT 'value';
 - `GET /groups` - List groups (`schemas.GroupListItem`): **no `members`/`guests` fields at all.** Name/currency/icon plus `latest_expense_id` — each group's highest expense id (settlements included), a most-recent-activity marker clients sort by; no other group endpoint carries it
 - `GET /groups/{group_id}` - Full group (`schemas.GroupWithMembers`): the only endpoint that returns `members` and `guests`
 - `POST /groups`, `PUT /groups/{group_id}`, `DELETE /groups/{group_id}` - Group CRUD
+- `POST /groups/{group_id}/share`, `DELETE /groups/{group_id}/share` - Turn the share link on or off (any member). A link that was turned off never works again; sharing again mints a new one
 - `GET /groups/{group_id}/balances` - Get group balances
 - `POST /groups/{group_id}/guests` - Add guest member
 - `POST /groups/{group_id}/guests/{guest_id}/claim` - Claim guest profile

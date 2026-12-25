@@ -215,9 +215,11 @@ export const FAQ_SECTIONS: FAQSection[] = [
             {
                 question: 'Can I share a group with people who aren\'t in it?',
                 answer: [
-                    'Yes. Tap Share in the group to get a link. Anyone with the link can see the group\'s expenses, balances and people without signing in, but can\'t change anything.',
+                    'Yes. Tap Share in the group, then "Turn on share link". Anyone with the link can see the group\'s expenses, balances and people without signing in, but can\'t change anything.',
                     '',
-                    'Anyone who is signed in can also use the link to join the group, so only send it to people you trust. The app has no way to switch a link off yet.',
+                    'Anyone who is signed in can also use the link to join the group, so only send it to people you trust.',
+                    '',
+                    'To stop a link working, tap Share again and choose "Turn off share link". Anyone in the group can do this. People who already joined stay in the group, and sharing again later creates a new link.',
                 ],
             },
             {

@@ -92,7 +92,7 @@ const PublicGroupPage: React.FC = () => {
             <main className="min-h-screen bg-sw-bg text-sw-text font-sans flex flex-col items-center justify-center gap-2 px-8 text-center">
                 <h1 className="text-[17px] font-medium">This link isn't working</h1>
                 <p className="text-[13px] text-sw-muted">
-                    {error ?? 'It may have been turned off by the group owner.'}
+                    {error ?? 'It may have been turned off by someone in the group.'}
                 </p>
             </main>
         );

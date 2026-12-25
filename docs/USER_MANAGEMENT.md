@@ -161,25 +161,31 @@ Enable read-only group sharing without requiring authentication.
 
 **Group Model Additions:**
 - `share_link_id` - Unique UUID for the public share link (nullable)
-- `is_public` - Boolean flag indicating if public sharing is enabled (default: false)
+- `is_public` - Whether the link works (default: false). `share_link_id` keeps its last value after the link is turned off, so always check this too
 
 ## How It Works
 
 **Enabling Public Sharing:**
-1. Group owner opens group settings
-2. Toggles "Enable public sharing"
-3. Backend generates unique `share_link_id` (UUID)
-4. Frontend displays shareable URL
+1. Any member taps **Share** on the group page, which opens the share sheet
+2. "Turn on share link" generates a unique `share_link_id` (UUID)
+3. The sheet shows the URL, with Copy and (where the browser has it) Send
+
+**Turning It Off:**
+1. Any member opens the same sheet and chooses "Turn off share link", then confirms
+2. Every public endpoint, joining and claiming a guest at sign-up stop accepting the link at once
+3. People who already joined stay in the group
+4. The old URL never works again: turning sharing back on generates a new `share_link_id`. Off then on is how to replace a link that reached the wrong person
 
 **Accessing Public Links:**
 1. Anyone with the link can view group balances and expenses
 2. No login required
-3. Read-only access (no modifications allowed)
+3. Read-only access, except that anyone signed in can use the link to join the group, and somebody new can claim a guest by signing up
 4. Expense details accessible via modal
 
 ## API Endpoints
 
-- `PUT /groups/{group_id}` - Toggle `is_public` flag, generates `share_link_id`
+- `POST /groups/{group_id}/share` - Turn the link on (members only). Returns the same link while it is on, a new one if it was off
+- `DELETE /groups/{group_id}/share` - Turn the link off (members only)
 - `GET /public/groups/{share_link_id}` - Get group details (no auth)
 - `GET /public/groups/{share_link_id}/expenses/{expense_id}` - Get expense details (no auth)
 
@@ -187,5 +193,5 @@ Enable read-only group sharing without requiring authentication.
 
 - `routes/GroupPage.tsx` (authenticated) and `routes/PublicGroupPage.tsx` (share link)
 - Uses `isPublicView` prop to toggle between edit/read-only modes
-- Share button copies public URL to clipboard
+- `components/group/GroupShareSheet.tsx` - the sheet behind the Share button: turn on, copy, send, turn off
 - All edit buttons hidden in public view
