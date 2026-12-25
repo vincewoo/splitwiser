@@ -11,6 +11,7 @@ import schemas
 from database import get_db
 from utils.email import is_email_configured, send_password_changed_notification, send_password_reset_email
 from utils.rate_limiter import auth_rate_limiter, password_reset_rate_limiter
+from utils.validation import get_user_by_email
 
 router = APIRouter(tags=["password-recovery"])
 
@@ -35,7 +36,7 @@ async def forgot_password(
     # This prevents email enumeration attacks
 
     # Check if user exists
-    user = db.query(models.User).filter(models.User.email == request.email).first()
+    user = get_user_by_email(db, request.email)
 
     if user:
         # Invalidate old password reset tokens for this user

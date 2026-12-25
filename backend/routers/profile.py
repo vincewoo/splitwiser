@@ -18,6 +18,7 @@ from utils.email import (
     send_password_changed_notification,
 )
 from utils.rate_limiter import email_verification_rate_limiter, profile_update_rate_limiter
+from utils.validation import get_user_by_email, normalize_email
 
 router = APIRouter(tags=["profile"])
 
@@ -63,8 +64,10 @@ async def update_profile(
 
     # Handle email change with verification
     if profile_data.email is not None:
+        new_email = normalize_email(profile_data.email)
+
         # Check if new email is different
-        if profile_data.email == current_user.email:
+        if new_email == normalize_email(current_user.email):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="New email is the same as current email"
@@ -78,9 +81,7 @@ async def update_profile(
             )
 
         # Check if new email is already in use
-        existing_user = db.query(models.User).filter(
-            models.User.email == profile_data.email
-        ).first()
+        existing_user = get_user_by_email(db, new_email)
         if existing_user:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -101,7 +102,7 @@ async def update_profile(
 
         db_token = models.EmailVerificationToken(
             user_id=current_user.id,
-            new_email=profile_data.email,
+            new_email=new_email,
             token_hash=token_hash,
             expires_at=expires_at
         )
@@ -112,7 +113,7 @@ async def update_profile(
         email_sent = await send_email_verification_email(
             user_email=current_user.email,
             user_name=current_user.full_name or current_user.email,
-            new_email=profile_data.email,
+            new_email=new_email,
             verification_token=verification_token
         )
 
@@ -153,6 +154,13 @@ async def change_password(
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Email service not configured. Please contact administrator."
+        )
+
+    # Someone who only signs in with Google has no password to change
+    if not current_user.hashed_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This account has no password. Use \"Forgot password\" on the sign-in page to set one."
         )
 
     # Verify current password
@@ -245,9 +253,7 @@ async def verify_email(
         )
 
     # Check if new email is still available (race condition protection)
-    existing_user = db.query(models.User).filter(
-        models.User.email == db_token.new_email
-    ).first()
+    existing_user = get_user_by_email(db, db_token.new_email)
     if existing_user and existing_user.id != user.id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -325,9 +331,7 @@ async def resend_verification_email(
         target_email = pending_token.new_email
 
         # Check if new email is still available
-        existing_user = db.query(models.User).filter(
-            models.User.email == target_email
-        ).first()
+        existing_user = get_user_by_email(db, target_email)
         if existing_user:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,

@@ -41,8 +41,14 @@ Wraps standard API calls with offline fallback:
 Background sync for pending operations:
 - Monitors online/offline state changes
 - Processes sync queue when connection restored
-- Retries failed operations
+- Resumes on sign-in or launch if anything was left unsent, including a change the app closed halfway through sending
+- Refreshes an expired access token before giving up on a request
+- A lost connection or a signed-out user leaves a change pending without using up one of its attempts
+- A final refusal (4xx), or three failures, marks the change failed. The status bar says so and offers *Try again* and *Discard*
+- Runs in one tab at a time (Web Locks), and only sends changes belonging to whoever is signed in
 - Handles conflict resolution
+
+A change whose response never arrived is sent again, so it can end up saved twice. The API has no idempotency key; a duplicate is visible and deletable, where a dropped change is neither.
 
 ## Features
 

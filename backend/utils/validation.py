@@ -1,7 +1,7 @@
 """Validation utilities for group membership, access control, and expense participants."""
 
 from fastapi import HTTPException
-from sqlalchemy import and_, or_
+from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
 import models
@@ -10,8 +10,23 @@ from utils.splits import get_assignment_key
 
 
 def get_user_by_email(db: Session, email: str):
-    """Get a user by their email address."""
-    return db.query(models.User).filter(models.User.email == email).first()
+    """
+    Get a user by their email address, ignoring case.
+
+    New accounts are stored in lower case, but older ones kept whatever was
+    typed, and two of them may differ only by case. An exact match wins, so
+    each of those people still reaches their own account.
+    """
+    return db.query(models.User).filter(
+        func.lower(models.User.email) == func.lower(email)
+    ).order_by(
+        (models.User.email == email).desc(), models.User.id
+    ).first()
+
+
+def normalize_email(email: str) -> str:
+    """The form an email address is stored in, so one address is one account."""
+    return email.strip().lower()
 
 
 def get_group_or_404(db: Session, group_id: int):

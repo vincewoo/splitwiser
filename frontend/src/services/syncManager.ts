@@ -2,27 +2,85 @@ import { db, type PendingOperation } from '../db';
 import { API_BASE_URL } from '../config';
 import type { CachedExpense, CachedBalance } from '../db/schema';
 import { mergeCachedGroups } from './groupCache';
+import { refreshAccessToken } from './api';
 
 export type SyncStatus = 'idle' | 'syncing' | 'error' | 'conflict';
 
 export interface SyncState {
   status: SyncStatus;
   pendingCount: number;
+  /** Changes sync has given up on. They stay queued until retried or discarded. */
+  failedCount: number;
   lastSync: number | null;
   errors: string[];
   conflicts: PendingOperation[];
 }
+
+/**
+ * Nothing can sync right now: the connection dropped, or nobody is signed in.
+ * That says nothing about the change itself, so it stops the run without
+ * counting against the change.
+ */
+class SyncUnavailable extends Error {}
+
+/** The server answered, and the answer was no. */
+class RequestRejected extends Error {
+  /** Whether sending the same thing again could get a different answer. */
+  readonly retryable: boolean;
+
+  constructor(message: string, status: number) {
+    super(`${message}: ${status}`);
+    this.retryable = status >= 500 || status === 408 || status === 429;
+  }
+}
+
+const MAX_ATTEMPTS = 3;
 
 class SyncManager {
   private listeners: Set<(state: SyncState) => void> = new Set();
   private state: SyncState = {
     status: 'idle',
     pendingCount: 0,
+    failedCount: 0,
     lastSync: null,
     errors: [],
     conflicts: []
   };
   private syncInProgress = false;
+  private userId: number | null = null;
+
+  /**
+   * Say who is signed in, and pick up anything their last visit left unsent.
+   * Coming back online is the only other thing that starts a sync, and an app
+   * that was closed mid-sync may be reopened with the connection already up.
+   */
+  async setUser(userId: number | null) {
+    this.userId = userId;
+    await this.updateState({});
+    if (userId === null) return;
+
+    const unsent = await db.pendingOperations
+      .where('status')
+      .anyOf('pending', 'processing')
+      .filter((op) => this.isMine(op))
+      .count();
+    if (unsent > 0) await this.sync();
+  }
+
+  // The queue outlives a sign-out, so on a shared device it can hold somebody
+  // else's changes. Those wait for their owner. Rows queued before owners were
+  // recorded have none, and sync for whoever is here, as they always did.
+  private isMine(op: PendingOperation): boolean {
+    return op.user_id === undefined || op.user_id === this.userId;
+  }
+
+  private countByStatus(status: PendingOperation['status']) {
+    return db.pendingOperations
+      .where('status')
+      .equals(status)
+      .filter((op) => this.isMine(op))
+      .count();
+  }
 
   // Subscribe to sync state changes
   subscribe(listener: (state: SyncState) => void): () => void {
@@ -37,10 +95,8 @@ class SyncManager {
 
   private async updateState(partial: Partial<SyncState>) {
     this.state = { ...this.state, ...partial };
-    this.state.pendingCount = await db.pendingOperations
-      .where('status')
-      .equals('pending')
-      .count();
+    this.state.pendingCount = await this.countByStatus('pending');
+    this.state.failedCount = await this.countByStatus('failed');
     this.notifyListeners();
   }
 
@@ -48,15 +104,21 @@ class SyncManager {
   async queueOperation(
     operation: Omit<
       PendingOperation,
-      'id' | 'created_at' | 'retry_count' | 'status'
+      'id' | 'created_at' | 'retry_count' | 'status' | 'user_id'
     >
   ) {
+    // Sync replays the queue in this order, and a later change can depend on an
+    // earlier one (an expense on the group it's in). Two made within the same
+    // millisecond must not tie.
+    const latest = await db.pendingOperations.orderBy('created_at').last();
+
     const op: PendingOperation = {
       ...operation,
       id: crypto.randomUUID(),
-      created_at: Date.now(),
+      created_at: Math.max(Date.now(), (latest?.created_at ?? 0) + 1),
       retry_count: 0,
-      status: 'pending'
+      status: 'pending',
+      ...(this.userId !== null && { user_id: this.userId })
     };
 
     await db.pendingOperations.add(op);
@@ -73,12 +135,36 @@ class SyncManager {
     if (this.syncInProgress || !navigator.onLine) return;
 
     this.syncInProgress = true;
-    await this.updateState({ status: 'syncing' });
 
     try {
+      // One tab at a time. Otherwise two could send the same change, and
+      // neither could tell an abandoned change from one the other is sending.
+      if (navigator.locks) {
+        await navigator.locks.request('splitwiser-sync', () => this.runSync());
+      } else {
+        await this.runSync();
+      }
+    } finally {
+      this.syncInProgress = false;
+    }
+  }
+
+  private async runSync(): Promise<void> {
+    try {
+      await this.updateState({ status: 'syncing' });
+
+      // Nobody else is syncing, so a change still marked as being sent was cut
+      // off, by the app closing, say. Whether it arrived is unknowable from
+      // here; a possible duplicate can be seen and deleted, a lost one cannot.
+      await db.pendingOperations
+        .where('status')
+        .equals('processing')
+        .modify({ status: 'pending' });
+
       const operations = await db.pendingOperations
         .where('status')
         .equals('pending')
+        .filter((op) => this.isMine(op))
         .sortBy('created_at');
 
       for (const op of operations) {
@@ -94,12 +180,14 @@ class SyncManager {
         errors: []
       });
     } catch (error) {
+      if (error instanceof SyncUnavailable) {
+        await this.updateState({ status: 'idle' });
+        return;
+      }
       await this.updateState({
         status: 'error',
         errors: [...this.state.errors, (error as Error).message]
       });
-    } finally {
-      this.syncInProgress = false;
     }
   }
 
@@ -134,9 +222,15 @@ class SyncManager {
         this.state.conflicts.push(op);
       }
     } catch (error) {
-      const retryCount = op.retry_count + 1;
+      if (error instanceof SyncUnavailable) {
+        await db.pendingOperations.update(op.id, { status: 'pending' });
+        throw error;
+      }
 
-      if (retryCount >= 3) {
+      const retryCount = op.retry_count + 1;
+      const isFinal = error instanceof RequestRejected && !error.retryable;
+
+      if (isFinal || retryCount >= MAX_ATTEMPTS) {
         await db.pendingOperations.update(op.id, {
           status: 'failed',
           retry_count: retryCount,
@@ -152,25 +246,47 @@ class SyncManager {
     }
   }
 
+  /**
+   * Send a request as the signed-in user, refreshing an expired access token
+   * once. Access tokens last 30 minutes, so after any real spell offline the
+   * stored one has expired.
+   */
+  private async request(url: string, init: RequestInit): Promise<Response> {
+    const send = async (token: string | null) => {
+      try {
+        return await fetch(url, {
+          ...init,
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token && { Authorization: `Bearer ${token}` })
+          }
+        });
+      } catch (error) {
+        throw new SyncUnavailable((error as Error).message);
+      }
+    };
+
+    const response = await send(localStorage.getItem('token'));
+    if (response.status !== 401) return response;
+
+    const token = await refreshAccessToken();
+    if (!token) throw new SyncUnavailable('Not signed in');
+
+    const retried = await send(token);
+    if (retried.status === 401) throw new SyncUnavailable('Not signed in');
+    return retried;
+  }
+
   private async executeOperation(
     op: PendingOperation
   ): Promise<{ success: boolean; serverId?: number; conflict?: boolean }> {
     // Resolve any temp IDs in payload to server IDs
     const resolvedPayload = await this.resolveTempIds(op.payload);
 
-    const token = localStorage.getItem('token');
-    const headers: HeadersInit = {
-      'Content-Type': 'application/json'
-    };
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    }
-
     switch (op.type) {
       case 'CREATE_EXPENSE': {
-        const response = await fetch(`${API_BASE_URL}/expenses`, {
+        const response = await this.request(`${API_BASE_URL}/expenses`, {
           method: 'POST',
-          headers,
           body: JSON.stringify(resolvedPayload)
         });
 
@@ -180,16 +296,15 @@ class SyncManager {
         } else if (response.status === 409) {
           return { success: false, conflict: true };
         }
-        throw new Error(`Failed to create expense: ${response.status}`);
+        throw new RequestRejected(`Failed to create expense`, response.status);
       }
 
       case 'UPDATE_EXPENSE': {
         const resolvedId = await this.resolveId(op.entity_id, 'expense');
-        const response = await fetch(
+        const response = await this.request(
           `${API_BASE_URL}/expenses/${resolvedId}`,
           {
             method: 'PUT',
-            headers,
             body: JSON.stringify(resolvedPayload)
           }
         );
@@ -199,29 +314,27 @@ class SyncManager {
         } else if (response.status === 409) {
           return { success: false, conflict: true };
         }
-        throw new Error(`Failed to update expense: ${response.status}`);
+        throw new RequestRejected(`Failed to update expense`, response.status);
       }
 
       case 'DELETE_EXPENSE': {
         const resolvedId = await this.resolveId(op.entity_id, 'expense');
-        const response = await fetch(
+        const response = await this.request(
           `${API_BASE_URL}/expenses/${resolvedId}`,
           {
-            method: 'DELETE',
-            headers
+            method: 'DELETE'
           }
         );
 
         if (response.ok || response.status === 404) {
           return { success: true };
         }
-        throw new Error(`Failed to delete expense: ${response.status}`);
+        throw new RequestRejected(`Failed to delete expense`, response.status);
       }
 
       case 'CREATE_GROUP': {
-        const response = await fetch(`${API_BASE_URL}/groups`, {
+        const response = await this.request(`${API_BASE_URL}/groups`, {
           method: 'POST',
-          headers,
           body: JSON.stringify(resolvedPayload)
         });
 
@@ -231,14 +344,13 @@ class SyncManager {
         } else if (response.status === 409) {
           return { success: false, conflict: true };
         }
-        throw new Error(`Failed to create group: ${response.status}`);
+        throw new RequestRejected(`Failed to create group`, response.status);
       }
 
       case 'UPDATE_GROUP': {
         const resolvedId = await this.resolveId(op.entity_id, 'group');
-        const response = await fetch(`${API_BASE_URL}/groups/${resolvedId}`, {
+        const response = await this.request(`${API_BASE_URL}/groups/${resolvedId}`, {
           method: 'PUT',
-          headers,
           body: JSON.stringify(resolvedPayload)
         });
 
@@ -247,20 +359,19 @@ class SyncManager {
         } else if (response.status === 409) {
           return { success: false, conflict: true };
         }
-        throw new Error(`Failed to update group: ${response.status}`);
+        throw new RequestRejected(`Failed to update group`, response.status);
       }
 
       case 'DELETE_GROUP': {
         const resolvedId = await this.resolveId(op.entity_id, 'group');
-        const response = await fetch(`${API_BASE_URL}/groups/${resolvedId}`, {
-          method: 'DELETE',
-          headers
+        const response = await this.request(`${API_BASE_URL}/groups/${resolvedId}`, {
+          method: 'DELETE'
         });
 
         if (response.ok || response.status === 404) {
           return { success: true };
         }
-        throw new Error(`Failed to delete group: ${response.status}`);
+        throw new RequestRejected(`Failed to delete group`, response.status);
       }
 
       default:
@@ -399,6 +510,7 @@ class SyncManager {
     const failed = await db.pendingOperations
       .where('status')
       .equals('failed')
+      .filter((op) => this.isMine(op))
       .toArray();
 
     for (const op of failed) {
@@ -408,10 +520,25 @@ class SyncManager {
       });
     }
 
-    this.sync();
+    await this.sync();
   }
 
-  // Discard a conflicted operation
+  // Drop every change sync has given up on, and show what the server has
+  async discardFailed() {
+    const failed = await db.pendingOperations
+      .where('status')
+      .equals('failed')
+      .filter((op) => this.isMine(op))
+      .toArray();
+
+    for (const op of failed) {
+      await this.discardOperation(op.id);
+    }
+
+    await this.refreshCachedData();
+  }
+
+  // Discard a conflicted or failed operation
   async discardOperation(operationId: string) {
     const op = await db.pendingOperations.get(operationId);
     if (op) {

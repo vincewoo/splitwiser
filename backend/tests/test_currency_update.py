@@ -60,20 +60,20 @@ def test_update_expense_updates_exchange_rate(client, db_session):
 
 def test_simplify_debts_uses_stored_rate(client, db_session):
      # Register users
-    client.post("/register", json={"email": "uA@example.com", "password": "password123", "full_name": "A"})
-    client.post("/register", json={"email": "uB@example.com", "password": "password123", "full_name": "B"})
+    client.post("/register", json={"email": "ua@example.com", "password": "password123", "full_name": "A"})
+    client.post("/register", json={"email": "ub@example.com", "password": "password123", "full_name": "B"})
 
-    tA = client.post("/token", data={"username": "uA@example.com", "password": "password123"}).json()["access_token"]
+    tA = client.post("/token", data={"username": "ua@example.com", "password": "password123"}).json()["access_token"]
     hA = {"Authorization": f"Bearer {tA}"}
 
     # Get actual user IDs
-    userA = db_session.query(models.User).filter(models.User.email == "uA@example.com").first()
-    userB = db_session.query(models.User).filter(models.User.email == "uB@example.com").first()
+    userA = db_session.query(models.User).filter(models.User.email == "ua@example.com").first()
+    userB = db_session.query(models.User).filter(models.User.email == "ub@example.com").first()
 
     # Create group
     g = client.post("/groups", json={"name": "G", "default_currency": "USD"}, headers=hA).json()
     gid = g["id"]
-    client.post(f"/groups/{gid}/members", json={"email": "uB@example.com"}, headers=hA)
+    client.post(f"/groups/{gid}/members", json={"email": "ub@example.com"}, headers=hA)
 
     # Mock rate: 1 EUR = 2.0 USD
     with patch('utils.currency.fetch_historical_exchange_rate') as mock_rate:

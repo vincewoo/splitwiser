@@ -8,9 +8,9 @@ from jose import JWTError
 from sqlalchemy.orm import Session
 
 import auth
+import models
 import schemas
 from database import get_db
-from utils.validation import get_user_by_email
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
 
@@ -36,7 +36,9 @@ async def get_current_user(
         token_data = schemas.TokenData(email=email)
     except JWTError as err:
         raise credentials_exception from err
-    user = get_user_by_email(db, email=token_data.email)
+    # Exact, unlike sign-in: the token carries the address as stored, and must
+    # never resolve to an older account that differs from it only by case.
+    user = db.query(models.User).filter(models.User.email == token_data.email).first()
     if user is None:
         raise credentials_exception
     return user

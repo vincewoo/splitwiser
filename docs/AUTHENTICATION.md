@@ -58,6 +58,10 @@ Secure authentication with short-lived access tokens and long-lived refresh toke
 3. Client clears localStorage
 ```
 
+**Email addresses:** matched without regard to case, and stored in lower case for new accounts (`utils/validation.py`). Where two older accounts differ only by case, an exact match wins. The access token's address is always matched exactly.
+
+**Linking Google to an existing account:** registration does not verify the address, so whoever set the password may not own it. If the email was unverified, linking removes the password, revokes every refresh token and voids pending reset and change-of-email links; the owner can set a new password with *Forgot password*. A verified account keeps its password and both ways in work. An access token issued before the link still lasts out its 30 minutes.
+
 ## Security Benefits
 - Access tokens short-lived (minimizes attack window)
 - Refresh tokens stored hashed (protects against DB breach)

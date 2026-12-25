@@ -88,8 +88,8 @@ class TestLookupHelpers:
     def test_get_user_by_email_missing_returns_none(self, db_session):
         assert get_user_by_email(db_session, "nobody@example.com") is None
 
-    def test_get_user_by_email_is_case_sensitive(self, db_session, owner):
-        assert get_user_by_email(db_session, "OWNER@example.com") is None
+    def test_get_user_by_email_ignores_case(self, db_session, owner):
+        assert get_user_by_email(db_session, "OWNER@example.com").id == owner.id
 
     def test_get_group_or_404_found(self, db_session, group):
         assert get_group_or_404(db_session, group.id).id == group.id

@@ -55,6 +55,13 @@ class GroupMember(Base):
     managed_by_id = Column(Integer, nullable=True)  # ID of manager (user or guest)
     managed_by_type = Column(String, nullable=True)  # 'user' or 'guest'
 
+# Where a guest goes when their group is deleted. The row has to outlive the
+# group, because the expenses that survive it still name the guest by id. It
+# cannot keep the old group_id: SQLite hands a freed rowid to the next insert,
+# so a stranger's new group would open with these guests already in it. SQLite
+# never assigns id 0 itself, so this points at no group, ever.
+DELETED_GROUP_ID = 0
+
 class GuestMember(Base):
     __tablename__ = "guest_members"
 

@@ -11,6 +11,7 @@ import schemas
 from database import get_db
 from oauth.google import GoogleOAuthError, verify_google_token
 from utils.rate_limiter import auth_rate_limiter
+from utils.validation import get_user_by_email, normalize_email
 
 router = APIRouter(prefix="/auth/google", tags=["oauth"])
 
@@ -59,9 +60,14 @@ def google_authenticate(
 
     if not user:
         # Step 2: Check if user exists by email (potential account linking)
-        user = db.query(models.User).filter(models.User.email == google_email).first()
+        user = get_user_by_email(db, google_email)
 
         if user:
+            # Google has just proved who owns this address. If nobody had
+            # before, whoever set the password may be somebody else.
+            if not user.email_verified:
+                _revoke_unproven_access(db, user)
+
             # Link Google account to existing user
             user.google_id = google_id
             user.google_picture = google_picture
@@ -71,7 +77,7 @@ def google_authenticate(
         else:
             # Step 3: Create new user
             user = models.User(
-                email=google_email,
+                email=normalize_email(google_email),
                 full_name=google_name or google_email.split('@')[0],
                 google_id=google_id,
                 google_picture=google_picture,
@@ -113,6 +119,29 @@ def google_authenticate(
         claimed_group_id=claimed_group_id,
         account_linked=account_linked
     )
+
+
+def _revoke_unproven_access(db: Session, user: models.User) -> None:
+    """
+    Shut out whoever created an account without proving they own its email.
+
+    Registration doesn't verify the address, so anyone can open an account in
+    somebody else's name and wait for them to sign in with Google. Every way
+    back in that was set up before that moment has to go: the password, the
+    sessions, and any reset or change-of-email link still in flight. An owner
+    who did set the password themselves can choose a new one with "Forgot
+    password".
+    """
+    user.hashed_password = None
+    db.query(models.RefreshToken).filter(
+        models.RefreshToken.user_id == user.id,
+        models.RefreshToken.revoked == False
+    ).update({"revoked": True})
+    for token_model in (models.PasswordResetToken, models.EmailVerificationToken):
+        db.query(token_model).filter(
+            token_model.user_id == user.id,
+            token_model.used == False
+        ).update({"used": True})
 
 
 def _claim_guest_for_user(db: Session, user: models.User, guest_id: int, share_link_id: str) -> int | None:

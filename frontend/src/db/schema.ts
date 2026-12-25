@@ -135,6 +135,8 @@ export interface PendingOperation {
   entity_id: number | string;
   // Heterogeneous per operation type; syncManager walks it structurally.
   payload: unknown;
+  /** Whose change it is. Absent on rows queued before this was recorded. */
+  user_id?: number;
   created_at: number;
   retry_count: number;
   last_error?: string;
