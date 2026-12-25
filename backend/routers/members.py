@@ -119,6 +119,26 @@ def add_guest(
     return db_guest
 
 
+def _count_guest_expenses(db: Session, guest_id: int) -> int:
+    """How many expenses name this guest as payer, in a split or on an item."""
+    paid = db.query(models.Expense.id).filter(
+        models.Expense.payer_id == guest_id,
+        models.Expense.payer_is_guest == True
+    )
+    shared = db.query(models.ExpenseSplit.expense_id).filter(
+        models.ExpenseSplit.user_id == guest_id,
+        models.ExpenseSplit.is_guest == True
+    )
+    itemized = db.query(models.ExpenseItem.expense_id).join(
+        models.ExpenseItemAssignment,
+        models.ExpenseItemAssignment.expense_item_id == models.ExpenseItem.id
+    ).filter(
+        models.ExpenseItemAssignment.user_id == guest_id,
+        models.ExpenseItemAssignment.is_guest == True
+    )
+    return len({row[0] for query in (paid, shared, itemized) for row in query})
+
+
 @router.delete("/guests/{guest_id}")
 def remove_guest(
     group_id: int, 
@@ -137,17 +157,28 @@ def remove_guest(
     if not guest:
         raise HTTPException(status_code=404, detail="Guest not found in this group")
 
-    # Delete all expense splits involving this guest
-    db.query(models.ExpenseSplit).filter(
-        models.ExpenseSplit.user_id == guest_id,
-        models.ExpenseSplit.is_guest == True
-    ).delete()
+    # A guest is nothing but this row, so the expenses naming them need it.
+    # Refuse rather than delete those expenses, which would silently change
+    # everyone else's balances.
+    count = _count_guest_expenses(db, guest_id)
+    if count:
+        noun = "expense or payment" if count == 1 else "expenses or payments"
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"{guest.name} is on {count} {noun}, so they can't be removed. "
+                "Take them off those first, or move their history to an account "
+                "by claiming or merging them."
+            ),
+        )
 
-    # Delete all expenses where this guest was the payer
-    db.query(models.Expense).filter(
-        models.Expense.payer_id == guest_id,
-        models.Expense.payer_is_guest == True
-    ).delete()
+    # Auto-unlink anyone whose balance this guest was settling
+    for model in (models.GuestMember, models.GroupMember):
+        db.query(model).filter(
+            model.group_id == group_id,
+            model.managed_by_id == guest_id,
+            model.managed_by_type == 'guest'
+        ).update({"managed_by_id": None, "managed_by_type": None})
 
     # Now delete the guest
     db.delete(guest)
