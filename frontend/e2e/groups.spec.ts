@@ -114,6 +114,60 @@ test.describe('Groups', () => {
         expect(await getShares(owner, group.id, 'Fuel')).toEqual({ 'Gail Merger': 3000, 'Bobby Tables': 3000 });
     });
 
+    test('the owner renames a group from its settings', async ({ page, signIn, usable }) => {
+        const owner = await createUser('Gail Renamer');
+        const group = await createGroup(owner, 'Cabin');
+        await signIn(owner, `/groups/${group.id}`);
+
+        await page.getByRole('button', { name: 'Group settings' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Group settings' });
+        await usable();
+        await dialog.getByRole('textbox', { name: 'Group name' }).fill('Lake House');
+        await dialog.getByRole('button', { name: 'Save' }).click();
+
+        await expect(dialog).toBeHidden();
+        await expect(page.getByRole('heading', { name: 'Lake House' })).toBeVisible();
+    });
+
+    test('the owner deletes a group, after being told it is not settled', async ({ page, signIn, usable }) => {
+        const owner = await createUser('Gail Deleter');
+        const friend = await createUser('Frankie Debtor');
+        const group = await createGroup(owner, 'Old Flat', { members: [friend], guests: ['Morgan'] });
+        await addEqualExpense(owner, group.id, 'Rent', 8000, [friend]);
+        await signIn(owner, `/groups/${group.id}`);
+        await expect(page.getByText('$40.00').first()).toBeVisible();
+
+        await page.getByRole('button', { name: 'Group settings' }).click();
+        await page.getByRole('button', { name: 'Delete group' }).click();
+        const confirm = page.getByRole('alertdialog', { name: 'Delete group' });
+        await expect(confirm.getByText(/isn't settled up/)).toBeVisible();
+        await expect(confirm.getByText(/guests owe/)).toBeVisible();
+        await usable();
+
+        // Backing out leaves the group alone.
+        await confirm.getByRole('button', { name: 'Cancel' }).click();
+        await expect(confirm).toBeHidden();
+        await page.getByRole('button', { name: 'Delete group' }).click();
+        await confirm.getByRole('button', { name: 'Delete group' }).click();
+
+        await expect(page).toHaveURL(/\/groups$/);
+        await expect(page.getByText('No groups yet')).toBeVisible();
+
+        // The expense outlives the group.
+        await page.goto('/groups/groupless');
+        await expect(page.getByRole('button', { name: /Rent/ })).toBeVisible();
+    });
+
+    test('a member who did not create the group is not offered its settings', async ({ page, signIn }) => {
+        const owner = await createUser('Gail Creator');
+        const member = await createUser('Frankie Member');
+        const group = await createGroup(owner, 'Climbing', { members: [member] });
+        await signIn(member, `/groups/${group.id}`);
+
+        await expect(page.getByRole('button', { name: 'Share' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Group settings' })).toHaveCount(0);
+    });
+
     test('the balance sheet downloads as a CSV that reconciles', async ({ page, signIn, usable }) => {
         const owner = await createUser('Gail Sheet');
         const friend = await createUser('Frankie Sheet');

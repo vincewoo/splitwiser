@@ -12,7 +12,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { addEqualExpense, createGroup, createUser } from './support/api';
 import { openExpenseDetails } from './support/app';
-import { knownIssue, signInPage, test } from './support/fixtures';
+import { expect, knownIssue, signInPage, test } from './support/fixtures';
 import {
     expectEscapeCloses,
     expectFocusMovesInto,
@@ -88,6 +88,13 @@ const DIALOGS: DialogCase[] = [
         },
     },
     {
+        name: 'Group settings',
+        open: async page => {
+            await page.getByRole('button', { name: 'Group settings' }).click();
+            return page.getByRole('dialog', { name: 'Group settings' });
+        },
+    },
+    {
         name: 'Account sheet',
         open: async page => {
             await page.getByRole('button', { name: 'Your account' }).click();
@@ -121,4 +128,22 @@ test.describe('Dialogs follow keyboard conventions', () => {
             });
         }
     }
+
+    test('Delete group, opened over Group settings, hands focus back to it', async ({ page }) => {
+        const me = await createUser('Kai Keyboard');
+        const group = await createGroup(me, 'Ski Trip');
+        await signInPage(page, me, `/groups/${group.id}`);
+        await page.getByRole('button', { name: 'Group settings' }).click();
+        const settings = page.getByRole('dialog', { name: 'Group settings' });
+        const opener = settings.getByRole('button', { name: 'Delete group' });
+        await opener.click();
+        const confirm = page.getByRole('alertdialog', { name: 'Delete group' });
+        await expectFocusMovesInto(page, confirm);
+        await expectFocusTrapped(page, confirm);
+
+        // One Escape closes one dialog.
+        await expectEscapeCloses(page, confirm);
+        await expect(settings).toBeVisible();
+        await expect(opener).toBeFocused();
+    });
 });

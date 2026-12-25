@@ -4,6 +4,7 @@ import {
     ArrowLeft,
     DotsThree,
     DownloadSimple,
+    GearSix,
     Handshake,
     Lightning,
     Plus,
@@ -69,6 +70,7 @@ const GroupPage: React.FC = () => {
         refreshAll,
         refreshGeneration,
         refreshGroups,
+        refreshBalances,
     } = useAppData();
 
     const id = groupId ? parseInt(groupId, 10) : undefined;
@@ -154,6 +156,9 @@ const GroupPage: React.FC = () => {
             balances.find((b) => !b.is_guest && b.user_id === user?.id) ?? null,
         [balances, user?.id]
     );
+
+    /** The server lets nobody else rename or delete the group. */
+    const isOwner = group !== null && group.created_by_id === user?.id;
 
     const peopleCount =
         (group?.members?.length ?? 0) + (group?.guests?.length ?? 0);
@@ -251,9 +256,10 @@ const GroupPage: React.FC = () => {
                 isOpen={editGroupOpen}
                 onClose={() => setEditGroupOpen(false)}
                 group={group}
+                onDelete={() => setDeleteGroupOpen(true)}
                 onGroupUpdated={() => {
-                    reload();
-                    refreshGroups();
+                    setEditGroupOpen(false);
+                    refreshAll();
                 }}
             />
 
@@ -261,9 +267,14 @@ const GroupPage: React.FC = () => {
                 isOpen={deleteGroupOpen}
                 onClose={() => setDeleteGroupOpen(false)}
                 group={group}
+                unsettled={balances.some((b) => Math.round(b.amount) !== 0)}
+                hasGuests={(group.guests?.length ?? 0) > 0}
                 onDeleted={() => {
+                    navigate('/groups', { replace: true });
+                    // Not refreshAll: it would have this page, until it
+                    // unmounts, fetch the group that was just deleted.
                     refreshGroups();
-                    navigate('/groups');
+                    refreshBalances();
                 }}
             />
 
@@ -550,7 +561,9 @@ const GroupPage: React.FC = () => {
                         {myBalance && myBalance.amount !== 0 && (
                             <TagPill
                                 tone={myBalance.amount > 0 ? 'positive' : 'negative'}
-                                className="ml-2 flex-none"
+                                // Narrower than this it squeezes out the group's
+                                // name; the balances pane has the figure too.
+                                className="ml-2 flex-none max-xl:hidden"
                             >
                                 {myBalance.amount > 0 ? "You're owed " : 'You owe '}
                                 <Money
@@ -561,6 +574,16 @@ const GroupPage: React.FC = () => {
                             </TagPill>
                         )}
                         <div className="ml-auto flex items-center gap-2 flex-none">
+                            {isOwner && (
+                                <Button
+                                    variant="secondary"
+                                    icon={<GearSix size={15} />}
+                                    onClick={() => setEditGroupOpen(true)}
+                                    aria-label="Group settings"
+                                    title="Group settings"
+                                    className="self-stretch"
+                                />
+                            )}
                             <Button
                                 variant="secondary"
                                 icon={<ShareNetwork size={15} />}
@@ -648,14 +671,16 @@ const GroupPage: React.FC = () => {
                     <span className="text-[19px] flex-none">{group.icon || '👥'}</span>
                     <h1 className="text-[17px] font-medium truncate">{group.name}</h1>
                 </div>
-                <button
-                    type="button"
-                    onClick={() => setEditGroupOpen(true)}
-                    aria-label="Group settings"
-                    className="ml-auto text-sw-muted flex-none"
-                >
-                    <DotsThree size={22} />
-                </button>
+                {isOwner && (
+                    <button
+                        type="button"
+                        onClick={() => setEditGroupOpen(true)}
+                        aria-label="Group settings"
+                        className="ml-auto text-sw-muted flex-none"
+                    >
+                        <DotsThree size={22} />
+                    </button>
+                )}
             </div>
 
             <div className="px-4 pb-3.5 flex-none">

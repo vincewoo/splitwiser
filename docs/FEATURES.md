@@ -22,7 +22,7 @@ Groups can have a default currency that streamlines expense creation and balance
 
 **Frontend Features:**
 1. **Group Creation** - Currency selector dropdown in sidebar (defaults to USD)
-2. **Group Editing** - Default currency can be changed via Edit Group modal
+2. **Group Editing** - Default currency can be changed in Group settings (the gear on desktop, the three dots on a phone), which only the group's creator sees
 3. **Expense Pre-fill** - When creating an expense in a group, currency automatically pre-fills with group's default
 4. **Balance Display** - Toggle button to view all balances converted to group's default currency
 
