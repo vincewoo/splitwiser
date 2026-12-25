@@ -13,6 +13,7 @@ import schemas
 from database import get_db
 from dependencies import get_current_user
 from utils.rate_limiter import auth_rate_limiter
+from utils.recurring import move_guest_schedules
 from utils.validation import get_user_by_email, normalize_email
 
 router = APIRouter(tags=["auth"])
@@ -113,6 +114,8 @@ def register_user(
                         "payer_id": db_user.id,
                         "payer_is_guest": False
                     })
+
+                    move_guest_schedules(db, guest.id, db_user.id)
 
                     # Update managed guests to be managed by the new user
                     managed_guests = db.query(models.GuestMember).filter(

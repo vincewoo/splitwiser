@@ -11,7 +11,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
@@ -31,9 +31,11 @@ from routers import (
     ocr,
     password_recovery,
     profile,
+    recurring,
     summary,
     tabs,
 )
+from utils.recurring import post_due_expenses
 
 # Create database tables
 models.Base.metadata.create_all(bind=engine)
@@ -47,7 +49,9 @@ os.makedirs(RECEIPT_DIR, exist_ok=True)
 app = FastAPI(
     title="Splitwiser API",
     description="API for expense splitting and group management",
-    version="1.0.0"
+    version="1.0.0",
+    # Whoever asks first after a repeating expense falls due sees it added.
+    dependencies=[Depends(post_due_expenses)],
 )
 
 # Mount static files for receipts
@@ -112,6 +116,7 @@ app.include_router(password_recovery.router)
 app.include_router(groups.router)
 app.include_router(members.router)
 app.include_router(expenses.router)
+app.include_router(recurring.router)
 app.include_router(balances.router)
 app.include_router(summary.router)
 app.include_router(exports.router)

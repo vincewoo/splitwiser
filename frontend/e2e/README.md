@@ -58,6 +58,7 @@ listening on those ports are reused, which makes repeated runs faster.
 | `auth.spec.ts` | Register, sign in, a wrong password, protected routes, reset a password, log out |
 | `groups.spec.ts` | Create a group, add a guest, add a member who then sees it, merge a guest, export the CSV |
 | `expenses.spec.ts` | Add, edit, delete; balances follow without a reload; percentage and itemized splits, money received |
+| `recurring.spec.ts` | Set an expense to repeat, change it, pause it, stop it |
 | `offline.spec.ts` | Add offline, reconnect with an expired sign-in, a change the server refuses |
 | `share.spec.ts` | Claim a guest's seat by signing up, join with an account, a dead link |
 | `settle.spec.ts` | Pay the suggested amount, pay part of it, see who owes you |

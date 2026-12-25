@@ -10,6 +10,7 @@ import schemas
 from database import get_db
 from dependencies import get_current_user
 from utils.guest_merge import absorb_guest_into_user
+from utils.recurring import detach_removed_guest
 from utils.validation import get_group_or_404, get_user_by_email, verify_group_membership
 
 router = APIRouter(prefix="/groups/{group_id}", tags=["members"])
@@ -148,6 +149,9 @@ def remove_guest(
         models.Expense.payer_id == guest_id,
         models.Expense.payer_is_guest == True
     ).delete()
+
+    # Stop charging them: anything repeating that they are on pauses
+    detach_removed_guest(db, guest_id)
 
     # Now delete the guest
     db.delete(guest)

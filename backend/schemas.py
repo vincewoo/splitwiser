@@ -243,6 +243,8 @@ class ExpenseWithSplits(Expense):
     # can offer a way back to the tab's item-by-item board. Derived from
     # Tab.expense_id rather than stored on the expense.
     tab_id: Optional[int] = None
+    # The schedule that added this expense, sent only to people who can manage it.
+    recurring_expense_id: Optional[int] = None
 
 class ExpenseUpdate(BaseModel):
     description: str = Field(..., max_length=200)
@@ -898,3 +900,66 @@ class TabCloseRequest(BaseModel):
     """Closing turns the tab into one ordinary direct expense."""
     payer_participant_id: Optional[int] = None
     date: Optional[str] = None
+
+
+# ---------------------------------------------------------------------------
+# Recurring expenses
+# ---------------------------------------------------------------------------
+
+Frequency = Literal["weekly", "biweekly", "monthly", "quarterly", "yearly"]
+
+
+class RecurringExpenseCreate(BaseModel):
+    """An expense plus how often it repeats. ``date`` is the first one's date."""
+    description: str = Field(..., min_length=1, max_length=200)
+    amount: int = Field(..., gt=0)
+    currency: str = Field("USD", min_length=3, max_length=3)
+    date: str
+    payer_id: int
+    payer_is_guest: bool = False
+    group_id: Optional[int] = None
+    splits: list[ExpenseSplitBase] = Field(..., min_length=1)
+    split_type: Literal["EQUAL", "EXACT", "PERCENT", "SHARES"]
+    icon: Optional[str] = Field(None, max_length=10)
+    notes: Optional[str] = Field(None, max_length=1000)
+    kind: Literal["expense", "income"] = "expense"
+    frequency: Frequency
+    timezone: str = Field("UTC", max_length=64)  # IANA name, from the browser
+
+
+class RecurringExpenseUpdate(BaseModel):
+    """Changes to future posts. Anything omitted stays as it is."""
+    description: Optional[str] = Field(None, min_length=1, max_length=200)
+    amount: Optional[int] = Field(None, gt=0)
+    frequency: Optional[Frequency] = None
+    next_date: Optional[str] = None
+
+
+class RecurringExpenseSplitOut(BaseModel):
+    user_id: int
+    is_guest: bool
+    amount_owed: int
+    user_name: str
+
+
+class RecurringExpenseOut(BaseModel):
+    id: int
+    created_by_id: int
+    group_id: Optional[int] = None
+    group_name: Optional[str] = None
+    description: str
+    amount: int
+    currency: str
+    payer_id: int
+    payer_is_guest: bool
+    payer_name: str
+    split_type: str
+    splits: list[RecurringExpenseSplitOut]
+    icon: Optional[str] = None
+    notes: Optional[str] = None
+    kind: str
+    frequency: str
+    next_date: str
+    last_date: Optional[str] = None
+    active: bool
+    needs_attention: bool

@@ -10,7 +10,7 @@
  * Desktop only (see testIgnore in playwright.config.ts): keyboard behaviours.
  */
 import type { Locator, Page } from '@playwright/test';
-import { addEqualExpense, createGroup, createUser } from './support/api';
+import { addEqualExpense, addMonthlyRent, createGroup, createUser } from './support/api';
 import { openExpenseDetails } from './support/app';
 import { knownIssue, signInPage, test } from './support/fixtures';
 import {
@@ -74,6 +74,14 @@ const DIALOGS: DialogCase[] = [
         },
     },
     {
+        name: 'Repeating expense',
+        open: async page => {
+            await page.goto('/recurring');
+            await page.getByRole('button', { name: /Rent/ }).click();
+            return page.getByRole('dialog', { name: 'Repeating expense' });
+        },
+    },
+    {
         name: 'Simplify debts',
         open: async page => {
             await page.getByRole('button', { name: 'Simplify debts' }).click();
@@ -113,6 +121,7 @@ test.describe('Dialogs follow keyboard conventions', () => {
                 const carol = await createUser('Carol');
                 const group = await createGroup(me, 'Ski Trip', { members: [carol] });
                 await addEqualExpense(me, group.id, 'Cabin', 9000, [carol]);
+                await addMonthlyRent(me, group.id, 150000, carol);
                 await signInPage(page, me, `/groups/${group.id}`);
                 await page.getByRole('button', { name: /Cabin/ }).first().waitFor();
 

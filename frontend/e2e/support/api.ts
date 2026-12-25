@@ -128,6 +128,23 @@ export async function addEqualExpense(
     }, payer.accessToken);
 }
 
+/** Rent paid by `payer` and split evenly with `other`, first added today. */
+export async function addMonthlyRent(
+    payer: SeededUser, groupId: number, amountCents: number, other: SeededUser,
+): Promise<{ id: number }> {
+    return call('POST', '/recurring', {
+        description: 'Rent',
+        amount: amountCents,
+        currency: 'USD',
+        date: new Date().toISOString().slice(0, 10),
+        payer_id: payer.id,
+        group_id: groupId,
+        split_type: 'EQUAL',
+        splits: [payer, other].map(p => ({ user_id: p.id, amount_owed: amountCents / 2 })),
+        frequency: 'monthly',
+    }, payer.accessToken);
+}
+
 export async function makeGroupPublic(owner: SeededUser, groupId: number): Promise<string> {
     const res = await call<{ share_link_id: string }>(
         'POST', `/groups/${groupId}/share`, undefined, owner.accessToken,

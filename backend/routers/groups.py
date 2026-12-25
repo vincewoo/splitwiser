@@ -16,6 +16,7 @@ from utils.currency import fetch_historical_exchange_rate
 from utils.display import get_guest_display_name, get_public_user_display_name
 from utils.group_balances import build_group_balances
 from utils.rate_limiter import summary_rate_limiter
+from utils.recurring import delete_group_schedules
 from utils.summary import calculate_consumption_summary
 from utils.validation import get_group_or_404, verify_group_membership, verify_group_ownership
 
@@ -235,6 +236,9 @@ def delete_group(
     db.query(models.GuestMember).filter(models.GuestMember.group_id == group_id).update(
         {"group_id": models.DELETED_GROUP_ID}
     )
+
+    # What the group had repeating stops with it; what it already added stays
+    delete_group_schedules(db, group_id)
 
     # Delete group members
     db.query(models.GroupMember).filter(models.GroupMember.group_id == group_id).delete()

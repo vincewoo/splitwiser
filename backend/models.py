@@ -113,6 +113,9 @@ class Expense(Base):
     # aggregation, so the receiver ends up owing the split participants).
     # NOT NULL with a server default so SQL filters on it never drop NULLs.
     kind = Column(String, nullable=False, default=KIND_EXPENSE, server_default=KIND_EXPENSE)
+    # The schedule that added this row, when one did. Cleared when the schedule
+    # is deleted, since SQLite would hand its id to the next one created.
+    recurring_expense_id = Column(Integer, nullable=True)
 
 class ExpenseSplit(Base):
     __tablename__ = "expense_splits"
@@ -145,6 +148,58 @@ class ExpenseItemAssignment(Base):
     user_id = Column(Integer, nullable=True)  # For registered users and group guests
     is_guest = Column(Boolean, default=False)  # True if user_id refers to a group guest
     expense_guest_id = Column(Integer, nullable=True, index=True)  # For ad-hoc expense guests
+
+class RecurringExpense(Base):
+    """
+    A standing expense (rent, a subscription) and when it is next due.
+
+    Holds everything an ordinary expense needs, so posting one is a copy with a
+    date on it. See utils/recurring.py for when that happens.
+    """
+    __tablename__ = "recurring_expenses"
+
+    id = Column(Integer, primary_key=True, index=True)
+    created_by_id = Column(Integer, nullable=False, index=True)
+    group_id = Column(Integer, nullable=True, index=True)
+    description = Column(String, nullable=False)
+    amount = Column(Integer, nullable=False)  # cents
+    currency = Column(String, default="USD", nullable=False)
+    payer_id = Column(Integer, nullable=False)
+    payer_is_guest = Column(Boolean, default=False, nullable=False)
+    split_type = Column(String, default="EQUAL", nullable=False)  # never ITEMIZED
+    icon = Column(String, nullable=True)
+    notes = Column(String, nullable=True)
+    kind = Column(String, nullable=False, default=KIND_EXPENSE)  # expense | income
+
+    frequency = Column(String, nullable=False)  # a key of utils.recurring.FREQUENCIES
+    # The date the pattern counts from. Kept apart from next_date so that rent
+    # due on the 31st returns to the 31st after a short month.
+    start_date = Column(String, nullable=False)  # YYYY-MM-DD
+    next_date = Column(String, nullable=False, index=True)  # YYYY-MM-DD
+    last_date = Column(String, nullable=True)  # the last date posted
+    # Whose midnight "due today" means. The server runs on UTC, where the 1st
+    # begins on the afternoon of the 31st in California.
+    timezone = Column(String, nullable=False, default="UTC")
+
+    active = Column(Boolean, default=True, nullable=False)
+    # Paused by the app rather than a person: somebody on it can no longer be
+    # charged, e.g. they left the group.
+    needs_attention = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class RecurringExpenseSplit(Base):
+    """One person's share of a recurring expense. Mirrors ExpenseSplit."""
+    __tablename__ = "recurring_expense_splits"
+
+    id = Column(Integer, primary_key=True, index=True)
+    recurring_expense_id = Column(Integer, nullable=False, index=True)
+    user_id = Column(Integer, nullable=False)
+    is_guest = Column(Boolean, default=False, nullable=False)
+    amount_owed = Column(Integer, nullable=False)
+    percentage = Column(Integer, nullable=True)
+    shares = Column(Numeric(10, 2), nullable=True)
+
 
 class RefreshToken(Base):
     __tablename__ = "refresh_tokens"

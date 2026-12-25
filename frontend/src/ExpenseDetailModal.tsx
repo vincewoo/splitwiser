@@ -6,6 +6,7 @@ import {
     Info,
     Plus,
     Receipt,
+    Repeat,
     Warning,
 } from '@phosphor-icons/react';
 import ParticipantSelector from './ParticipantSelector';
@@ -768,6 +769,8 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
                             <div className="bg-sw-neg-soft rounded-sw-card p-4 m-4 sm:m-5">
                                 <p className="text-[12.5px] text-sw-neg mb-3">
                                     Are you sure you want to delete this expense? This cannot be undone.
+                                    {expense?.recurring_expense_id &&
+                                        ' It repeats, so the next one will still be added.'}
                                 </p>
                                 <div className="flex gap-2">
                                     <Button
@@ -1282,6 +1285,24 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
                                                 icon={<Receipt size={15} />}
                                             >
                                                 Open the tab
+                                            </Button>
+                                        </div>
+                                    )}
+
+                                    {expense.recurring_expense_id && (
+                                        <div className="border-t border-sw-line pt-4 mb-4">
+                                            <h4 className={SECTION_CLASS}>
+                                                Added by a repeating expense
+                                            </h4>
+                                            <Button
+                                                variant="secondary"
+                                                onClick={() => {
+                                                    handleClose();
+                                                    navigate('/recurring');
+                                                }}
+                                                icon={<Repeat size={15} />}
+                                            >
+                                                Manage repeating expenses
                                             </Button>
                                         </div>
                                     )}
