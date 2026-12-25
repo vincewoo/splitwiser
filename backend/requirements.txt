@@ -2,7 +2,8 @@ fastapi
 uvicorn
 sqlalchemy
 pydantic
-python-jose[cryptography]
+pyjwt
+cryptography
 passlib[bcrypt]
 python-multipart
 requests

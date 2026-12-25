@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from typing import Optional
 
 import bcrypt
-from jose import jwt
+import jwt
 
 SECRET_KEY = os.environ.get("SECRET_KEY")
 SPLITWISER_ENV = os.environ.get("SPLITWISER_ENV", "development")

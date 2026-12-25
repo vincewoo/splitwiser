@@ -34,18 +34,15 @@ jobs:
       - name: Install pip-audit
         run: pip install pip-audit
 
-      # PYSEC-2026-1325 (CVE-2024-23342) is a Minerva timing attack on ECDSA
-      # P-256 in the `ecdsa` package, pulled in transitively by python-jose.
-      # Upstream considers side-channel attacks out of scope and ships no fix,
-      # so there is no version to upgrade to. It is not reachable here: this
-      # app signs and verifies JWTs with HS256 only (see backend/auth.py), and
-      # the advisory covers ECDSA signing, key generation and ECDH. Re-check
-      # this if the JWT algorithm ever changes to an EC curve.
+      # CVE-2026-137940 crashes Pillow's ImageMath when it divides by -1. There
+      # is no fixed release. It is not reachable here: receipts are opened and
+      # verified (backend/routers/ocr.py), and nothing uses ImageMath. Drop this
+      # once Pillow ships a fix.
       - name: Audit Python dependencies
         working-directory: backend
         run: |
           pip-audit \
             -r requirements.txt \
             -r requirements-dev.txt \
-            --ignore-vuln PYSEC-2026-1325 \
+            --ignore-vuln CVE-2026-137940 \
             --progress-spinner off

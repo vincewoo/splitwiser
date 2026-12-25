@@ -2,9 +2,9 @@
 
 from typing import Annotated, Optional
 
+import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
-from jose import JWTError
 from sqlalchemy.orm import Session
 
 import auth
@@ -29,12 +29,12 @@ async def get_current_user(
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:
-        payload = auth.jwt.decode(token, auth.SECRET_KEY, algorithms=[auth.ALGORITHM])
+        payload = jwt.decode(token, auth.SECRET_KEY, algorithms=[auth.ALGORITHM])
         email: str = payload.get("sub")
         if email is None:
             raise credentials_exception
         token_data = schemas.TokenData(email=email)
-    except JWTError as err:
+    except jwt.InvalidTokenError as err:
         raise credentials_exception from err
     # Exact, unlike sign-in: the token carries the address as stored, and must
     # never resolve to an older account that differs from it only by case.
