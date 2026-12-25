@@ -230,6 +230,12 @@ def delete_group(
     # Set group_id to NULL on associated expenses (preserve history)
     db.query(models.Expense).filter(models.Expense.group_id == group_id).update({"group_id": None})
 
+    # Keep the guests those expenses name, but not in a group id the next new
+    # group can be given (see models.DELETED_GROUP_ID)
+    db.query(models.GuestMember).filter(models.GuestMember.group_id == group_id).update(
+        {"group_id": models.DELETED_GROUP_ID}
+    )
+
     # Delete group members
     db.query(models.GroupMember).filter(models.GroupMember.group_id == group_id).delete()
 

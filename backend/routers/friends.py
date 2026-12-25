@@ -30,6 +30,16 @@ def _run_in_background(coro) -> None:
     task.add_done_callback(_background_tasks.discard)
 
 
+def _are_friends(db: Session, user_id: int, other_id: int) -> bool:
+    """Whether a friendship exists between two users, in either direction."""
+    return db.query(models.Friendship).filter(
+        or_(
+            and_(models.Friendship.user_id1 == user_id, models.Friendship.user_id2 == other_id),
+            and_(models.Friendship.user_id1 == other_id, models.Friendship.user_id2 == user_id)
+        )
+    ).first() is not None
+
+
 def verify_friendship(db: Session, current_user_id: int, friend_id: int) -> models.User:
     """Verify that a friendship exists between current user and friend_id.
     Returns the friend user object if friendship exists, raises 404 otherwise.
@@ -288,12 +298,13 @@ def accept_friend_request(
     if not friend_request:
         raise HTTPException(status_code=404, detail="Friend request not found")
     
-    # Create friendship
-    new_friendship = models.Friendship(
-        user_id1=friend_request.from_user_id,
-        user_id2=current_user.id
-    )
-    db.add(new_friendship)
+    # Create the friendship, unless one of them added the other by email while
+    # the request was waiting
+    if not _are_friends(db, current_user.id, friend_request.from_user_id):
+        db.add(models.Friendship(
+            user_id1=friend_request.from_user_id,
+            user_id2=current_user.id
+        ))
     
     # Update request status
     friend_request.status = "accepted"
@@ -362,17 +373,20 @@ def add_friend(
     if friend_user.id == current_user.id:
         raise HTTPException(status_code=400, detail="Cannot add yourself as friend")
 
-    # Check if already friends
-    existing = db.query(models.Friendship).filter(
-        ((models.Friendship.user_id1 == current_user.id) & (models.Friendship.user_id2 == friend_user.id)) |
-        ((models.Friendship.user_id1 == friend_user.id) & (models.Friendship.user_id2 == current_user.id))
-    ).first()
-
-    if existing:
+    if _are_friends(db, current_user.id, friend_user.id):
         raise HTTPException(status_code=400, detail="Already friends")
 
     new_friendship = models.Friendship(user_id1=current_user.id, user_id2=friend_user.id)
     db.add(new_friendship)
+
+    # They are friends now, so a request between them has nothing left to ask
+    db.query(models.FriendRequest).filter(
+        models.FriendRequest.status == "pending",
+        or_(
+            and_(models.FriendRequest.from_user_id == current_user.id, models.FriendRequest.to_user_id == friend_user.id),
+            and_(models.FriendRequest.from_user_id == friend_user.id, models.FriendRequest.to_user_id == current_user.id)
+        )
+    ).update({"status": "accepted"}, synchronize_session=False)
     db.commit()
 
     return friend_user
@@ -388,9 +402,14 @@ def read_friends(
         (models.Friendship.user_id1 == current_user.id) | (models.Friendship.user_id2 == current_user.id)
     ).all()
 
+    # A set of ids, in order: older data can hold the same friendship twice
+    friend_ids = dict.fromkeys(
+        f.user_id2 if f.user_id1 == current_user.id else f.user_id1
+        for f in friendships
+    )
+
     friends = []
-    for f in friendships:
-        friend_id = f.user_id2 if f.user_id1 == current_user.id else f.user_id1
+    for friend_id in friend_ids:
         friend = db.query(models.User).filter(models.User.id == friend_id).first()
         if friend:
             friends.append(friend)

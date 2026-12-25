@@ -59,6 +59,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- **Offline changes no longer get lost**: reconnecting after the sign-in had
+  expired, or closing the app mid-sync, could drop an expense without a word.
+  Both now recover, and a change that really can't be saved says so.
+- **Google sign-in shuts out an unverified password**: somebody who registered
+  your address first no longer keeps access once you sign in with Google. If
+  you had set that password yourself, use *Forgot password* to choose a new one.
+- **A deleted group's guests stay gone** instead of turning up in the next new
+  group.
+- **Email addresses ignore capitals**, so one address is one account.
+- **A friend is listed once**, even if you add them while a request is pending.
 - **An expense added from the FAB did not appear in the group until you left
   and came back**: the shell's add-expense modal refreshed the app-wide
   lists but not the group page's own fetch. Every screen-local fetch now

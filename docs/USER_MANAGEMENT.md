@@ -17,6 +17,7 @@ Non-registered users can participate in expenses and later claim their profiles.
 
 **1. Guest Creation**
 - Any group member can add guests with just a name
+- Deleting a group moves its guests to group 0 (`models.DELETED_GROUP_ID`): the surviving expenses still name them, but SQLite may give the old group id to somebody else's new group
 - Guests can be payers or participants in expenses
 - Endpoint: `POST /groups/{group_id}/guests`
 

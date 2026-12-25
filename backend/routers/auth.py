@@ -13,7 +13,7 @@ import schemas
 from database import get_db
 from dependencies import get_current_user
 from utils.rate_limiter import auth_rate_limiter
-from utils.validation import get_user_by_email
+from utils.validation import get_user_by_email, normalize_email
 
 router = APIRouter(tags=["auth"])
 
@@ -31,7 +31,7 @@ def register_user(
     try:
         # Create user - use flush() to get ID without committing
         hashed_password = auth.get_password_hash(user.password)
-        db_user = models.User(email=user.email, hashed_password=hashed_password, full_name=user.full_name)
+        db_user = models.User(email=normalize_email(user.email), hashed_password=hashed_password, full_name=user.full_name)
         db.add(db_user)
         db.flush()  # Gets the user ID without committing transaction
 
@@ -134,7 +134,7 @@ def register_user(
         # Create access token
         access_token_expires = timedelta(minutes=auth.ACCESS_TOKEN_EXPIRE_MINUTES)
         access_token = auth.create_access_token(
-            data={"sub": user.email}, expires_delta=access_token_expires
+            data={"sub": db_user.email}, expires_delta=access_token_expires
         )
         
         # Create refresh token

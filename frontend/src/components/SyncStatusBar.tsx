@@ -1,20 +1,37 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useSync } from '../contexts/SyncContext';
+import AlertDialog from './AlertDialog';
+
+const actionClass = 'min-h-[24px] px-2 font-semibold underline underline-offset-2';
+
+const changes = (count: number) => `${count} change${count !== 1 ? 's' : ''}`;
 
 const SyncStatusBar: React.FC = () => {
-  const { isOnline, syncStatus, pendingCount, conflicts } = useSync();
+  const {
+    isOnline,
+    syncStatus,
+    pendingCount,
+    failedCount,
+    conflicts,
+    sync,
+    retryFailed,
+    discardFailed
+  } = useSync();
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
 
   // Hide when online and everything is synced
-  if (isOnline && syncStatus === 'idle' && pendingCount === 0) {
+  if (isOnline && syncStatus === 'idle' && pendingCount === 0 && failedCount === 0) {
     return null;
   }
 
   return (
+    <>
     <div
+      role="status"
       className={`fixed bottom-0 left-0 right-0 p-2 text-[12.5px] text-center z-40 font-sans border-t border-sw-line ${
         // Offline and "still pending" are states, not failures, so they take the
         // neutral raise; only a real error reaches for the negative ramp.
-        syncStatus === 'error' || conflicts.length > 0
+        syncStatus === 'error' || conflicts.length > 0 || failedCount > 0
           ? 'bg-sw-neg-soft text-sw-neg'
           : syncStatus === 'syncing'
           ? 'bg-sw-accent-ghost text-sw-accent'
@@ -30,8 +47,7 @@ const SyncStatusBar: React.FC = () => {
               clipRule="evenodd"
             />
           </svg>
-          Offline - {pendingCount} change{pendingCount !== 1 ? 's' : ''}{' '}
-          pending
+          Offline - {changes(pendingCount)} pending
         </span>
       )}
 
@@ -65,10 +81,42 @@ const SyncStatusBar: React.FC = () => {
 
       {isOnline && syncStatus === 'idle' && pendingCount > 0 && (
         <span>
-          {pendingCount} change{pendingCount !== 1 ? 's' : ''} pending sync
+          {changes(pendingCount)} pending sync
+          <button type="button" className={actionClass} onClick={sync}>
+            Sync now
+          </button>
+        </span>
+      )}
+
+      {isOnline && syncStatus !== 'syncing' && failedCount > 0 && (
+        <span className="block">
+          {changes(failedCount)} couldn't be saved
+          <button type="button" className={actionClass} onClick={retryFailed}>
+            Try again
+          </button>
+          <button
+            type="button"
+            className={actionClass}
+            onClick={() => setConfirmingDiscard(true)}
+          >
+            Discard
+          </button>
         </span>
       )}
     </div>
+
+    {confirmingDiscard && (
+      <AlertDialog
+        isOpen
+        type="confirm"
+        title="Discard unsaved changes?"
+        message={`${changes(failedCount)} made while offline will be lost.`}
+        confirmText="Discard"
+        onConfirm={discardFailed}
+        onClose={() => setConfirmingDiscard(false)}
+      />
+    )}
+    </>
   );
 };
 

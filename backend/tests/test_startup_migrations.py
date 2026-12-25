@@ -5,7 +5,9 @@ from migrations.add_expense_kind import run_migration as add_expense_kind
 from migrations.add_tab_offapp_payer import run_migration as add_offapp_payer
 from migrations.add_tab_participant_name_uniqueness import migrate as migrate_tab_names
 from migrations.add_venmo_username import run_migration
+from migrations.detach_guests_from_deleted_groups import migrate as detach_guests
 from migrations.detach_tabs_from_deleted_expenses import migrate as detach_tabs
+from models import DELETED_GROUP_ID
 
 
 def _tab_participants_db(path, rows):
@@ -435,4 +437,41 @@ def test_startup_runs_expense_kind_migration():
     assert (
         'python migrations/add_expense_kind.py --db-path "$DATABASE_PATH"'
         in start_script.read_text()
+    )
+
+
+def test_detach_guests_migration_frees_only_guests_of_deleted_groups(tmp_path):
+    db_path = tmp_path / "splitwiser.sqlite3"
+    with sqlite3.connect(db_path) as connection:
+        connection.execute("CREATE TABLE groups (id INTEGER PRIMARY KEY, name TEXT)")
+        connection.execute(
+            "CREATE TABLE guest_members"
+            " (id INTEGER PRIMARY KEY, group_id INTEGER NOT NULL, name TEXT)"
+        )
+        connection.execute("INSERT INTO groups VALUES (1, 'Trip')")
+        connection.executemany(
+            "INSERT INTO guest_members VALUES (?, ?, ?)",
+            [(1, 1, "Still here"), (2, 9, "Stranded")],
+        )
+
+    def groups():
+        with sqlite3.connect(db_path) as connection:
+            return connection.execute(
+                "SELECT group_id FROM guest_members ORDER BY id"
+            ).fetchall()
+
+    assert detach_guests(str(db_path), dry_run=True) == 0
+    assert groups() == [(1,), (9,)]
+
+    assert detach_guests(str(db_path)) == 0
+    assert detach_guests(str(db_path)) == 0
+    assert groups() == [(1,), (DELETED_GROUP_ID,)]
+
+
+def test_startup_runs_detach_guests_migration():
+    start_script = Path(__file__).parents[2] / "start.sh"
+
+    assert (
+        'python migrations/detach_guests_from_deleted_groups.py'
+        ' --db-path "$DATABASE_PATH"' in start_script.read_text()
     )
