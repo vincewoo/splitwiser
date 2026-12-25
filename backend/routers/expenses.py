@@ -504,9 +504,8 @@ def restore_expense(
     if expense.deleted_at is None:
         raise HTTPException(status_code=409, detail="This expense isn't deleted")
 
-    # Removing a guest from a group deletes what they paid for. Bringing one of
-    # those back needs its payer back in the group, or the balances would owe
-    # money to somebody the group no longer lists.
+    # A guest can be removed from the group while this was deleted. They come
+    # back with it, or the balances would name somebody the group doesn't list.
     if expense.group_id:
         guest_ids = {
             uid for (uid,) in db.query(models.ExpenseSplit.user_id).filter(

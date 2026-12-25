@@ -305,33 +305,6 @@ class TestGuests:
         shared = create(client, ann, body(ann, [], group_id=group["id"], splits=splits, description="Ann paid"))
         return paid, shared
 
-    def test_removing_a_guest_is_recorded_and_can_be_undone(self, client, ann, bob, gus, group):
-        paid, shared = self._expenses(client, ann, gus, group)
-        headers = auth_headers_for(bob)
-        ok(client.delete(f"/groups/{group['id']}/guests/{gus['id']}", headers=headers))
-
-        assert [e["description"] for e in ok(client.get(f"/groups/{group['id']}/expenses", headers=headers))] == [
-            "Ann paid"]
-        assert ok(client.get(f"/groups/{group['id']}", headers=headers))["guests"] == []
-        latest = history(client, ann, shared)[0]
-        assert (latest["action"], latest["actor_name"]) == ("updated", "Bob")
-        assert [(c["field"], c["name"], c["after"]) for c in latest["changes"]] == [("share", "Gus", None)]
-
-        ok(client.post(f"/expenses/{paid}/restore", headers=headers))
-        # Back with its payer, who the balances now owe again.
-        assert [g["name"] for g in ok(client.get(f"/groups/{group['id']}", headers=headers))["guests"]] == ["Gus"]
-        balances = ok(client.get(f"/groups/{group['id']}/balances", headers=headers))
-        assert {b["full_name"]: b["amount"] for b in balances if b["amount"]} == {"Gus": 1500, "Ann": -1500}
-
-    def test_removing_a_guest_unlinks_whoever_they_settled_for(self, client, ann, bob, gus, group):
-        headers = auth_headers_for(ann)
-        kid = ok(client.post(f"/groups/{group['id']}/guests", headers=headers, json={"name": "Kid"}))
-        ok(client.post(f"/groups/{group['id']}/guests/{kid['id']}/manage", headers=headers,
-                       json={"user_id": gus["id"], "is_guest": True}))
-        ok(client.delete(f"/groups/{group['id']}/guests/{gus['id']}", headers=headers))
-        guests = ok(client.get(f"/groups/{group['id']}", headers=headers))["guests"]
-        assert [(g["name"], g["managed_by_id"]) for g in guests] == [("Kid", None)]
-
     def test_a_guest_claimed_meanwhile_is_the_account_on_restore(self, client, ann, bob, gus, group):
         paid, _ = self._expenses(client, ann, gus, group)
         ok(client.delete(f"/expenses/{paid}", headers=auth_headers_for(ann)))

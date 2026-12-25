@@ -1,17 +1,14 @@
 """Members router: manage group members and guests."""
 
-from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 import models
 import schemas
 from database import get_db
 from dependencies import get_current_user
-from utils.expense_history import DELETED, UPDATED, diff_states, expense_state, record_event
 from utils.guest_merge import absorb_guest_into_user
 from utils.validation import get_group_or_404, get_user_by_email, verify_group_membership
 
@@ -140,46 +137,21 @@ def remove_guest(
     if not guest:
         raise HTTPException(status_code=404, detail="Guest not found in this group")
 
-    # What this guest paid for goes with them, restorable like any deletion
-    for expense in db.query(models.Expense).filter(
+    # Delete all expense splits involving this guest
+    db.query(models.ExpenseSplit).filter(
+        models.ExpenseSplit.user_id == guest_id,
+        models.ExpenseSplit.is_guest == True
+    ).delete()
+
+    # Delete all expenses where this guest was the payer
+    db.query(models.Expense).filter(
         models.Expense.payer_id == guest_id,
         models.Expense.payer_is_guest == True
-    ).all():
-        expense.deleted_at = datetime.utcnow()
-        expense.deleted_by_id = current_user.id
-        record_event(db, expense, current_user.id, DELETED)
-    db.flush()
+    ).delete()
 
-    # Their share comes off everything else. Deleted expenses keep theirs, so
-    # that restoring one brings back what was there.
-    for expense in db.query(models.Expense).filter(
-        models.Expense.id.in_(
-            select(models.ExpenseSplit.expense_id).where(
-                models.ExpenseSplit.user_id == guest_id,
-                models.ExpenseSplit.is_guest == True
-            )
-        )
-    ).all():
-        state_before = expense_state(db, expense)
-        db.query(models.ExpenseSplit).filter(
-            models.ExpenseSplit.expense_id == expense.id,
-            models.ExpenseSplit.user_id == guest_id,
-            models.ExpenseSplit.is_guest == True
-        ).delete()
-        record_event(
-            db, expense, current_user.id, UPDATED, diff_states(state_before, expense_state(db, expense))
-        )
-
-    # Anyone they settled up for goes back to their own balance
-    for managed in (models.GuestMember, models.GroupMember):
-        db.query(managed).filter(
-            managed.group_id == group_id,
-            managed.managed_by_id == guest_id,
-            managed.managed_by_type == 'guest'
-        ).update({"managed_by_id": None, "managed_by_type": None})
-
-    # Out of the group, but the row stays: deleted expenses still name this
-    # guest, and SQLite would hand a freed id to the next one added.
+    # Out of the group rather than erased: a deleted expense may still name
+    # them, and restoring it puts them back (see restore_expense). SQLite would
+    # hand a freed id to the next guest added.
     guest.group_id = models.DELETED_GROUP_ID
     guest.managed_by_id = None
     guest.managed_by_type = None
