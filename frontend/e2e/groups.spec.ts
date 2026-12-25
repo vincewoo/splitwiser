@@ -114,20 +114,21 @@ test.describe('Groups', () => {
         expect(await getShares(owner, group.id, 'Fuel')).toEqual({ 'Gail Merger': 3000, 'Bobby Tables': 3000 });
     });
 
-    test('the balance sheet downloads as a CSV that reconciles', async ({ page, signIn }) => {
-        test.skip(isMobileLayout(page), 'Only the desktop layout offers the export');
+    test('the balance sheet downloads as a CSV that reconciles', async ({ page, signIn, usable }) => {
         const owner = await createUser('Gail Sheet');
         const friend = await createUser('Frankie Sheet');
         const group = await createGroup(owner, 'Ledger', { members: [friend] });
         await addEqualExpense(owner, group.id, 'Tickets', 5000, [friend]);
         await signIn(owner, `/groups/${group.id}`);
         await showGroupSection(page, 'Balances');
+        await expect(page.getByRole('button', { name: 'Export balance sheet (CSV)' })).toBeVisible();
+        await usable();
 
         const downloading = page.waitForEvent('download');
         await page.getByRole('button', { name: 'Export balance sheet (CSV)' }).click();
         const download = await downloading;
 
-        expect(download.suggestedFilename()).toMatch(/\.csv$/);
+        expect(download.suggestedFilename()).toMatch(/^balance-sheet-.+\.csv$/);
         const csv = await readFile(await download.path(), 'utf8');
         expect(csv).toContain('Tickets');
         expect(csv).toContain('CHECKS');
