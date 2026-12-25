@@ -116,3 +116,71 @@ def test_guest_claiming(client, auth_headers, db_session, test_user):
     guest = db_session.query(GuestMember).filter(GuestMember.id == guest_id).first()
     assert guest is not None
     assert guest.claimed_by_id == new_user_id
+
+
+def _shared_group(client, headers):
+    group_id = client.post(
+        "/groups", json={"name": "Shared", "default_currency": "USD"}, headers=headers
+    ).json()["id"]
+    link = client.post(f"/groups/{group_id}/share", headers=headers).json()["share_link_id"]
+    return group_id, link
+
+
+def _register(client, email, **extra):
+    res = client.post(
+        "/register",
+        json={"email": email, "password": "password123", "full_name": "New Person", **extra},
+    )
+    assert res.status_code == 200, res.text
+    return {"Authorization": f"Bearer {res.json()['access_token']}"}
+
+
+def test_sharing_twice_keeps_the_same_link(client, auth_headers):
+    group_id, link = _shared_group(client, auth_headers)
+    again = client.post(f"/groups/{group_id}/share", headers=auth_headers).json()
+    assert again["share_link_id"] == link
+
+
+def test_a_link_turned_off_stays_dead_when_sharing_is_turned_back_on(client, auth_headers):
+    group_id, old = _shared_group(client, auth_headers)
+    client.delete(f"/groups/{group_id}/share", headers=auth_headers)
+
+    new = client.post(f"/groups/{group_id}/share", headers=auth_headers).json()["share_link_id"]
+
+    assert new != old
+    assert client.get(f"/groups/public/{new}").status_code == 200
+    for path in ("", "/expenses", "/balances", "/summary"):
+        assert client.get(f"/groups/public/{old}{path}").status_code == 404
+
+
+def test_a_link_turned_off_cannot_be_used_to_join(client, auth_headers):
+    group_id, link = _shared_group(client, auth_headers)
+    stranger = _register(client, "stranger@example.com")
+    client.delete(f"/groups/{group_id}/share", headers=auth_headers)
+
+    assert client.post(f"/groups/public/{link}/join", headers=stranger).status_code == 404
+    assert client.get(f"/groups/{group_id}", headers=stranger).status_code == 403
+
+
+def test_any_member_can_turn_the_link_off_but_an_outsider_cannot(client, auth_headers):
+    group_id, link = _shared_group(client, auth_headers)
+    joiner = _register(client, "joiner@example.com")
+    outsider = _register(client, "outsider@example.com")
+    assert client.post(f"/groups/public/{link}/join", headers=joiner).status_code == 200
+
+    assert client.delete(f"/groups/{group_id}/share", headers=outsider).status_code == 403
+    assert client.get(f"/groups/public/{link}").status_code == 200
+
+    assert client.delete(f"/groups/{group_id}/share", headers=joiner).status_code == 200
+    assert client.get(f"/groups/public/{link}").status_code == 404
+    # Turning it off is not eviction: people who joined stay.
+    assert client.get(f"/groups/{group_id}", headers=joiner).status_code == 200
+
+
+def test_members_see_whether_the_link_is_on(client, auth_headers):
+    group_id, link = _shared_group(client, auth_headers)
+    group = client.get(f"/groups/{group_id}", headers=auth_headers).json()
+    assert (group["is_public"], group["share_link_id"]) == (True, link)
+
+    client.delete(f"/groups/{group_id}/share", headers=auth_headers)
+    assert client.get(f"/groups/{group_id}", headers=auth_headers).json()["is_public"] is False

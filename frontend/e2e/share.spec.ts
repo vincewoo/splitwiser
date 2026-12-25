@@ -51,3 +51,32 @@ test.describe('Following a share link', () => {
         await usable();
     });
 });
+
+test.describe('Turning a share link on and off', () => {
+    test('a member turns the link on, then off, and the old link stops working', async ({ page, signIn, pageHealth, usable }) => {
+        const owner = await createUser('Olive Owner');
+        const group = await createGroup(owner, 'Beach House', { guests: ['Bob'] });
+        await signIn(owner, `/groups/${group.id}`);
+
+        await page.getByRole('button', { name: 'Share', exact: true }).click();
+        const sheet = page.getByRole('dialog', { name: 'Share group' });
+        await sheet.getByRole('button', { name: 'Turn on share link' }).click();
+        const field = sheet.getByRole('textbox', { name: 'Share link' });
+        const link = await field.inputValue();
+        await usable();
+
+        await sheet.getByRole('button', { name: 'Turn off share link' }).click();
+        await usable();
+        await sheet.getByRole('button', { name: 'Turn it off' }).click();
+        await expect(sheet.getByText(/no longer opens this group/)).toBeVisible();
+
+        // Sharing again gives a different link; the old one stays dead.
+        await sheet.getByRole('button', { name: 'Turn on share link' }).click();
+        await expect(field).toBeVisible();
+        expect(await field.inputValue()).not.toBe(link);
+
+        pageHealth.allowConsoleError(/404/);
+        await page.goto(link);
+        await expect(page.getByRole('heading', { name: "This link isn't working" })).toBeVisible();
+    });
+});

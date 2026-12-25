@@ -296,6 +296,14 @@ export const groupsApi = {
         return response;
     },
 
+    /** Turn the share link off for good; sharing again mints a new one. */
+    unshare: async (groupId: number) => {
+        const response = await apiFetch(`/groups/${groupId}/share`, {
+            method: 'DELETE',
+        });
+        return response;
+    },
+
     getExpenses: async (groupId: number) => {
         const response = await apiFetch(`/groups/${groupId}/expenses`);
         if (!response.ok) throw new Error('Failed to fetch group expenses');

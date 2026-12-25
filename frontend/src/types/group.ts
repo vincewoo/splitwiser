@@ -36,6 +36,10 @@ export interface Group {
     created_by_id: number;
     default_currency: string;
     icon?: string | null;
+    /** Whether the share link works. The id outlives being turned off, so never
+     *  build a link from `share_link_id` without checking this. */
+    is_public?: boolean;
+    share_link_id?: string | null;
     /** Highest expense id in the group — a most-recent-activity marker.
      *  Effectively creation order: SQLite can reuse the max id after deletes,
      *  and deleting a group's newest expense regresses its marker — fine for

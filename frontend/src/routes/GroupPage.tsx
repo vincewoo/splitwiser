@@ -24,6 +24,7 @@ import GroupBalanceBars from '../components/group/GroupBalanceBars';
 import OpenExpensePane from '../components/group/OpenExpensePane';
 import GroupPersonSheet from '../components/group/GroupPersonSheet';
 import type { GroupPerson } from '../components/group/GroupPersonSheet';
+import GroupShareSheet from '../components/group/GroupShareSheet';
 import SummarySection from '../components/summary/SummarySection';
 import AddExpenseModal from '../AddExpenseModal';
 import ExpenseDetailModal, { type ExpenseDetailMode } from '../ExpenseDetailModal';
@@ -37,7 +38,6 @@ import { useAppData } from '../contexts/AppDataContext';
 import { useGroupData } from '../hooks/useGroupData';
 import { useIsDesktop } from '../hooks/useMediaQuery';
 import { usePageTitle } from '../hooks/usePageTitle';
-import { api } from '../services/api';
 import { useBalanceSheetExport } from '../hooks/useBalanceSheetExport';
 import { netForGroup } from '../utils/groupBalances';
 import { isSettlement, payerVerb } from '../utils/expenseKind';
@@ -99,6 +99,7 @@ const GroupPage: React.FC = () => {
     const [openPerson, setOpenPerson] = useState<GroupPerson | null>(null);
     const [groupView, setGroupView] = useState<GroupView>('balances');
     const [simplifyOpen, setSimplifyOpen] = useState(false);
+    const [shareOpen, setShareOpen] = useState(false);
     const {
         exportCsv,
         isExporting,
@@ -158,28 +159,11 @@ const GroupPage: React.FC = () => {
     const peopleCount =
         (group?.members?.length ?? 0) + (group?.guests?.length ?? 0);
 
-    const handleShare = async () => {
-        if (!group || id === undefined) return;
-        try {
-            const response = await api.groups.share(id);
-            if (!response.ok) return;
-            const updated = await response.json();
-            const url = `${window.location.origin}/share/${updated.share_link_id}`;
-            if (navigator.share) {
-                await navigator.share({
-                    title: `Join "${group.name}" on Splitwiser`,
-                    text: `View expenses and balances for ${group.name}`,
-                    url,
-                });
-            } else {
-                await navigator.clipboard.writeText(url);
-            }
-            await reload();
-        } catch (err) {
-            // A user dismissing the share sheet rejects the promise; that is not
-            // an error worth surfacing.
-            console.error('Share failed:', err);
-        }
+    const handleShare = () => {
+        setShareOpen(true);
+        // Another member may have turned the link off since this page loaded;
+        // don't hand out a dead one.
+        reload();
     };
 
     const handleSelect = (expense: GroupExpense) => {
@@ -302,6 +286,13 @@ const GroupPage: React.FC = () => {
                 currentUserId={user?.id}
                 ownerId={group.created_by_id}
                 onChanged={refreshAll}
+            />
+
+            <GroupShareSheet
+                open={shareOpen}
+                onClose={() => setShareOpen(false)}
+                group={group}
+                onChanged={reload}
             />
         </>
     );
