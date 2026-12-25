@@ -4,6 +4,11 @@
 
 import { API_BASE_URL } from '../config';
 import type { ExpensePayload } from '../types/expense';
+import type {
+    RecurringExpense,
+    RecurringExpenseChanges,
+    RecurringExpensePayload,
+} from '../types/recurring';
 
 /**
  * Get the authentication token from localStorage
@@ -437,6 +442,43 @@ export const expensesApi = {
         if (!response.ok) throw new Error('Failed to update guest paid status');
         return response.json();
     },
+};
+
+// ============================================================================
+// Recurring Expenses API
+// ============================================================================
+
+/** Send a change, and throw the server's own reason when it refuses. */
+const changeRecurring = async <T>(path: string, method: string, body?: unknown): Promise<T> => {
+    const response = await apiFetch(`/recurring${path}`, {
+        method,
+        ...(body !== undefined && { body: JSON.stringify(body) }),
+    });
+    if (!response.ok) {
+        const { detail } = await response.json().catch(() => ({ detail: null }));
+        throw new Error(
+            typeof detail === 'string' ? detail : 'Could not save that. Please try again.'
+        );
+    }
+    return response.json();
+};
+
+export const recurringApi = {
+    getAll: async (groupId?: number): Promise<RecurringExpense[]> => {
+        const response = await apiFetch(
+            groupId === undefined ? '/recurring' : `/recurring?group_id=${groupId}`
+        );
+        if (!response.ok) throw new Error('Failed to fetch repeating expenses');
+        return response.json();
+    },
+    create: (payload: RecurringExpensePayload) =>
+        changeRecurring<RecurringExpense>('', 'POST', payload),
+    update: (id: number, changes: RecurringExpenseChanges) =>
+        changeRecurring<RecurringExpense>(`/${id}`, 'PATCH', changes),
+    pause: (id: number) => changeRecurring<RecurringExpense>(`/${id}/pause`, 'POST'),
+    resume: (id: number) => changeRecurring<RecurringExpense>(`/${id}/resume`, 'POST'),
+    /** Expenses it already added stay. */
+    stop: (id: number) => changeRecurring<{ message: string }>(`/${id}`, 'DELETE'),
 };
 
 // ============================================================================

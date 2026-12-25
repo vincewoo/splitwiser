@@ -42,6 +42,10 @@ import type { EntryKind } from './utils/expenseKind';
 import { formatDateForInput } from './utils/formatters';
 import { formatCurrencyDisplay } from './utils/currencyHelpers';
 import { offlineExpensesApi, offlineGroupsApi } from './services/offlineApi';
+import { recurringApi } from './services/api';
+import { FREQUENCY_OPTIONS, repeatPreview } from './utils/recurring';
+import { getErrorMessage } from './utils/errors';
+import type { Frequency } from './types/recurring';
 import { useSync } from './contexts/SyncContext';
 import { useModalDialog } from './hooks/useModalDialog';
 
@@ -102,6 +106,7 @@ const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
     const [selectedIcon, setSelectedIcon] = useState<string | null>(null);
     const [notes, setNotes] = useState('');
     const [isSettlement, setIsSettlement] = useState(false);
+    const [repeat, setRepeat] = useState<Frequency | ''>('');
     const [entryKind, setEntryKind] = useState<EntryKind>(initialKind);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [alertDialog, setAlertDialog] = useState<{
@@ -281,6 +286,7 @@ const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
         setReceiptImagePath(null);
         setNotes('');
         setIsSettlement(false);
+        setRepeat('');
         setEntryKind(initialKind);
         setExpenseGuests([]);
         setNewGuestName('');
@@ -301,6 +307,16 @@ const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
     }, [isOpen, openScanner, initialKind, preselectedGroupId, preselectedFriendId, user?.id]);
 
     const isIncome = entryKind === 'income';
+
+    // A repeat adds the same split to the same people every time. A receipt's
+    // lines and a one-off guest belong to one bill, so those can't.
+    const cannotRepeat =
+        splitType === 'ITEMIZED' || receiptImagePath
+            ? "A bill with items or a receipt can't repeat."
+            : expenseGuests.length > 0
+              ? "An expense with added guests can't repeat. Put them in a group first."
+              : null;
+    const frequency = isSettlement || cannotRepeat ? '' : repeat;
     /** One title for the heading and the dialog's aria-label alike. */
     const title = isIncome ? 'Money received' : 'New expense';
 
@@ -415,6 +431,52 @@ const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
     };
 
     /**
+     * Save an expense that repeats. Online only: the server decides when each
+     * one is added, so there is nothing useful to queue.
+     */
+    const submitRepeating = async (
+        every: Frequency,
+        totalAmountCents: number,
+        splits: SplitResult[],
+    ) => {
+        setIsSubmitting(true);
+        try {
+            if (!navigator.onLine) {
+                throw new Error("You're offline. A repeating expense needs a connection to set up.");
+            }
+            await recurringApi.create({
+                description,
+                amount: totalAmountCents,
+                currency,
+                date: expenseDate,
+                payer_id: payerId,
+                payer_is_guest: payerIsGuest,
+                group_id: selectedGroupId,
+                split_type: splitType,
+                splits,
+                icon: selectedIcon,
+                notes,
+                kind: entryKind,
+                frequency: every,
+                timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+            });
+            recordCurrencyUsage(currency);
+            onExpenseAdded();
+            onClose();
+            resetForm();
+        } catch (error) {
+            setAlertDialog({
+                isOpen: true,
+                title: 'Error',
+                message: getErrorMessage(error) ?? 'Failed to add expense',
+                type: 'error'
+            });
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    /**
      * The save itself, past validation. The total is a parameter rather than
      * re-read from the amount field so the adjust-total confirm can save the
      * summed figure in the same tap that accepts it.
@@ -442,6 +504,11 @@ const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
 
         // is_settlement mirrors kind for servers that predate the enum.
         const payloadKind = isIncome ? 'income' : isSettlement ? 'settlement' : 'expense';
+
+        if (frequency) {
+            await submitRepeating(frequency, totalAmountCents, splits);
+            return;
+        }
 
         const payload: ExpensePayload = {
             description,
@@ -1007,6 +1074,32 @@ const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                                 required
                             />
                         </div>
+
+                        {/* A settlement is one payment, so it has nothing to repeat. */}
+                        {!isSettlement && (
+                            <div className="mb-4">
+                                <label htmlFor="repeat-select" className="block text-sw-muted text-sm font-bold mb-2">Repeats:</label>
+                                <select
+                                    id="repeat-select"
+                                    value={frequency}
+                                    onChange={(e) => setRepeat(e.target.value as Frequency | '')}
+                                    disabled={cannotRepeat !== null}
+                                    aria-describedby="repeat-note"
+                                    className="w-full px-2.5 py-2 rounded-lg border border-sw-line bg-sw-sunk text-sw-text focus-visible:outline-2 focus-visible:outline-sw-accent focus-visible:outline-offset-2 disabled:opacity-45"
+                                >
+                                    <option value="">Doesn't repeat</option>
+                                    {FREQUENCY_OPTIONS.map(option => (
+                                        <option key={option.value} value={option.value}>{option.label}</option>
+                                    ))}
+                                </select>
+                                <p id="repeat-note" className="text-[12.5px] text-sw-dim mt-1.5 empty:hidden">
+                                    {cannotRepeat ??
+                                        (frequency && expenseDate
+                                            ? repeatPreview(expenseDate, frequency, formatDateForInput())
+                                            : '')}
+                                </p>
+                            </div>
+                        )}
 
                         <div className="mb-4">
                             <label htmlFor="notes-input" className="block text-sw-muted text-sm font-bold mb-2">Notes:</label>

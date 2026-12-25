@@ -8,6 +8,7 @@
 import type { Page } from '@playwright/test';
 import {
     addEqualExpense,
+    addMonthlyRent,
     befriend,
     createGroup,
     createUser,
@@ -34,6 +35,7 @@ async function livedInAccount(): Promise<World> {
     const group = await createGroup(me, 'Ski Trip', { members: [carol], guests: ['Bob'] });
     await addEqualExpense(me, group.id, 'Cabin', 9000, [carol]);
     await addEqualExpense(carol, group.id, 'Lift passes', 12000, [me]);
+    await addMonthlyRent(me, group.id, 150000, carol);
     await befriend(me, carol);
     await addEqualExpense(me, null, 'Taxi home', 2400, [carol]);
     const shareLinkId = await makeGroupPublic(me, group.id);
@@ -53,6 +55,7 @@ const signedInScreens: [string, (w: World) => string][] = [
     ['A person', w => `/friends/${w.carol.id}`],
     ['Activity', () => '/activity'],
     ['Settle up', () => '/settle'],
+    ['Repeating expenses', () => '/recurring'],
     ['Tabs', () => '/tabs'],
     ['A tab board', w => `/tabs/${w.tabId}`],
     ['Account settings', () => '/account'],

@@ -305,6 +305,38 @@ round.
   noted "money received" and each SPLIT row noting that its sign is reversed
   in CONSUMPTION/PAID; every CHECKS row still reconciles.
 
+## Repeating Expenses
+
+Rent, utilities and subscriptions that add themselves. Set up by choosing how
+often on the New expense form (weekly, every 2 weeks, monthly, every 3 months,
+yearly) and managed on `/recurring`, linked from Activity, from a group with
+any, and from the details of an expense one added.
+
+- **Posting has no scheduler.** The Fly machine suspends when idle, so a timer
+  would not run. `utils/recurring.py::post_due_expenses` is an app-wide
+  dependency: the first request after something falls due adds it before being
+  answered, and a quiet spell is caught up in full. Each expense is dated the
+  day it was due and gets that day's exchange rate. The check runs at most once
+  a minute; pytest overrides it off (see `conftest.py::no_recurring_check`).
+- **Nothing is added twice.** Moving `next_date` on with a conditional UPDATE is
+  the claim to that post, in the same transaction as the expense.
+- **Dates count from `start_date`**, never from the previous post, so the 31st
+  comes back after a short month. "Today" is the creator's, from the time zone
+  their browser reported. `utils/recurring.ts` ports the date maths for the
+  preview on the form; its tests share the backend's cases.
+- **No surprise backfill.** A first date in the past adds that one and moves to
+  the next date still to come. Resuming skips whatever fell due while paused.
+- **Edits apply to future posts only.** A new amount is re-divided the way the
+  old one was, except EXACT, which is refused. Changing the people means
+  stopping it and adding it again.
+- **When people change**, a schedule follows a guest who becomes an account, and
+  pauses with `needs_attention` if somebody on it can no longer be charged. A
+  removed guest's id is replaced with 0, because SQLite reuses freed ids.
+  Deleting a group deletes its schedules.
+- **Who can manage one**: anyone in the group; outside a group, its creator.
+- **Not offered** for settlements, itemized or receipt bills, or expenses with
+  ad-hoc guests, and setting one up needs a connection.
+
 ## Dark Mode
 
 System-wide dark theme with user preference persistence.

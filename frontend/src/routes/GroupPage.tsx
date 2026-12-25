@@ -24,6 +24,7 @@ import GroupBalanceBars from '../components/group/GroupBalanceBars';
 import OpenExpensePane from '../components/group/OpenExpensePane';
 import GroupPersonSheet from '../components/group/GroupPersonSheet';
 import type { GroupPerson } from '../components/group/GroupPersonSheet';
+import RecurringLink from '../components/recurring/RecurringLink';
 import SummarySection from '../components/summary/SummarySection';
 import AddExpenseModal from '../AddExpenseModal';
 import ExpenseDetailModal, { type ExpenseDetailMode } from '../ExpenseDetailModal';
@@ -601,6 +602,7 @@ const GroupPage: React.FC = () => {
                                 />
                             </div>
                             <div className="flex-1 overflow-auto px-3 pb-4">
+                                <RecurringLink groupId={id} className="px-2 pb-3" />
                                 <GroupExpenseList
                                     expenses={filtered}
                                     currentUserId={user?.id}
@@ -714,13 +716,16 @@ const GroupPage: React.FC = () => {
 
             <div className="flex-1 overflow-auto px-4 pb-4">
                 {mobileTab === 'expenses' && (
-                    <GroupExpenseList
-                        variant="full"
-                        expenses={expenses}
-                        currentUserId={user?.id}
-                        payerName={payerName}
-                        onSelect={handleSelect}
-                    />
+                    <>
+                        <RecurringLink groupId={id} className="pb-3" />
+                        <GroupExpenseList
+                            variant="full"
+                            expenses={expenses}
+                            currentUserId={user?.id}
+                            payerName={payerName}
+                            onSelect={handleSelect}
+                        />
+                    </>
                 )}
                 {mobileTab === 'balances' && (
                     <div className="pt-3">

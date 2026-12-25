@@ -61,7 +61,43 @@ CREATE TABLE expenses (
     icon TEXT,
     notes TEXT,
     is_settlement BOOLEAN DEFAULT FALSE,  -- compat alias for kind = 'settlement'
-    kind TEXT NOT NULL DEFAULT 'expense'  -- 'expense' | 'settlement' | 'income'
+    kind TEXT NOT NULL DEFAULT 'expense',  -- 'expense' | 'settlement' | 'income'
+    recurring_expense_id INTEGER  -- the schedule that added it, or NULL
+);
+
+-- Repeating expenses: what to add, and when it is next due
+CREATE TABLE recurring_expenses (
+    id INTEGER PRIMARY KEY,
+    created_by_id INTEGER NOT NULL,
+    group_id INTEGER,
+    description TEXT NOT NULL,
+    amount INTEGER NOT NULL,
+    currency TEXT NOT NULL,
+    payer_id INTEGER NOT NULL,
+    payer_is_guest BOOLEAN NOT NULL,
+    split_type TEXT NOT NULL,             -- never ITEMIZED
+    icon TEXT,
+    notes TEXT,
+    kind TEXT NOT NULL,                   -- 'expense' | 'income'
+    frequency TEXT NOT NULL,              -- weekly | biweekly | monthly | quarterly | yearly
+    start_date TEXT NOT NULL,             -- the pattern counts from here
+    next_date TEXT NOT NULL,
+    last_date TEXT,                       -- last date posted
+    timezone TEXT NOT NULL,               -- whose "today" it is due by
+    active BOOLEAN NOT NULL,
+    needs_attention BOOLEAN NOT NULL,     -- paused by the app, not a person
+    created_at DATETIME NOT NULL
+);
+
+-- Mirrors expense_splits
+CREATE TABLE recurring_expense_splits (
+    id INTEGER PRIMARY KEY,
+    recurring_expense_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    is_guest BOOLEAN NOT NULL,
+    amount_owed INTEGER NOT NULL,
+    percentage INTEGER,
+    shares NUMERIC(10, 2)
 );
 
 -- Expense Splits

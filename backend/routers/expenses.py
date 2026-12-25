@@ -15,6 +15,7 @@ from database import get_db
 from dependencies import get_current_user
 from utils.currency import fetch_historical_exchange_rate, get_exchange_rate_for_expense
 from utils.dates import normalize_date
+from utils.recurring import can_manage_recurring
 from utils.splits import calculate_itemized_splits, calculate_itemized_splits_with_expense_guests
 from utils.validation import (
     get_group_or_404,
@@ -620,6 +621,15 @@ def get_expense(
         .first()
     )
 
+    # Same rule as the tab: only somebody who can open the schedule gets its id.
+    recurring_id = expense.recurring_expense_id
+    if recurring_id is not None:
+        schedule = db.query(models.RecurringExpense).filter(
+            models.RecurringExpense.id == recurring_id
+        ).first()
+        if schedule is None or not can_manage_recurring(db, schedule, current_user.id):
+            recurring_id = None
+
     return schemas.ExpenseWithSplits(
         id=expense.id,
         description=expense.description,
@@ -642,7 +652,8 @@ def get_expense(
         notes=expense.notes,
         is_settlement=expense.is_settlement,
         kind=expense.kind,
-        tab_id=tab.id if tab else None
+        tab_id=tab.id if tab else None,
+        recurring_expense_id=recurring_id
     )
 
 

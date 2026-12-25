@@ -20,6 +20,7 @@ from utils.rate_limiter import (
     profile_update_rate_limiter,
     summary_rate_limiter,
 )
+from utils.recurring import post_due_expenses
 
 # Setup in-memory SQLite database for testing
 SQLALCHEMY_DATABASE_URL = "sqlite:///:memory:"
@@ -144,3 +145,16 @@ def disable_rate_limits():
     # Remove overrides
     for limiter in overrides.keys():
         app.dependency_overrides.pop(limiter, None)
+
+@pytest.fixture(autouse=True)
+def no_recurring_check():
+    """
+    Leave out the app-wide check for due recurring expenses.
+
+    It runs at most once a minute, so whichever test came first after that
+    minute would make one more query than the rest, and the query-count tests
+    would fail at random. tests/test_recurring.py puts it back.
+    """
+    app.dependency_overrides[post_due_expenses] = lambda: None
+    yield
+    app.dependency_overrides.pop(post_due_expenses, None)

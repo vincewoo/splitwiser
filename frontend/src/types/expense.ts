@@ -94,6 +94,8 @@ export interface ExpenseWithSplits {
      * into. Only sent to the tab's owner — nobody else can open the board.
      */
     tab_id?: number | null;
+    /** The repeating expense that added this one, for people who can manage it. */
+    recurring_expense_id?: number | null;
 }
 
 export type SplitType = 'EQUAL' | 'EXACT' | 'PERCENT' | 'SHARES' | 'ITEMIZED';

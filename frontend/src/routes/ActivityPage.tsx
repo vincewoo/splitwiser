@@ -5,6 +5,7 @@ import PageHeader from './PageHeader';
 import ExpenseFeedRow from '../components/ExpenseFeedRow';
 import OpenExpenseModal from '../components/OpenExpenseModal';
 import TabList from '../components/tab/TabList';
+import RecurringLink from '../components/recurring/RecurringLink';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useExpenseFeed } from '../hooks/useExpenseFeed';
 import { useExpenseLabels } from '../hooks/useExpenseLabels';
@@ -61,6 +62,8 @@ const ActivityPage: React.FC = () => {
                         </Link>
                     </div>
                 )}
+
+                <RecurringLink className="max-w-3xl pt-3 mb-3" />
 
                 {loading ? (
                     <p className="text-sm text-sw-dim py-8 text-center">Loading…</p>

@@ -12,7 +12,7 @@ Splitwiser is a Splitwise clone for expense splitting among friends and groups. 
 
 **Main Application:**
 - `backend/main.py` - FastAPI app initialization and router registration
-- `backend/models.py` - SQLAlchemy models: User, Group, GroupMember, Friendship, Expense, ExpenseSplit, GuestMember, RefreshToken, ExpenseItem, ExpenseItemAssignment, Tab, TabItem, TabParticipant, TabItemClaim
+- `backend/models.py` - SQLAlchemy models: User, Group, GroupMember, Friendship, Expense, ExpenseSplit, GuestMember, RefreshToken, ExpenseItem, ExpenseItemAssignment, RecurringExpense, RecurringExpenseSplit, Tab, TabItem, TabParticipant, TabItemClaim
 - `backend/schemas.py` - Pydantic schemas for request/response validation
 - `backend/auth.py` - JWT token creation and password hashing
 - `backend/database.py` - SQLite database configuration
@@ -23,6 +23,7 @@ Splitwiser is a Splitwise clone for expense splitting among friends and groups. 
 - `backend/routers/groups.py` - Group CRUD, public share links
 - `backend/routers/members.py` - Member and guest management, claiming
 - `backend/routers/expenses.py` - Expense CRUD, split calculations
+- `backend/routers/recurring.py` - Repeating expenses: set up, change, pause, stop
 - `backend/routers/balances.py` - Balance calculations, debt simplification
 - `backend/routers/friends.py` - Friend management, friend request emails
 - `backend/routers/ocr.py` - LLM-based receipt scanning endpoint
@@ -34,6 +35,7 @@ Splitwiser is a Splitwise clone for expense splitting among friends and groups. 
 - `backend/utils/currency.py` - Exchange rate fetching (Frankfurter API), caching
 - `backend/utils/validation.py` - Split validation, participant verification
 - `backend/utils/splits.py` - Split calculation logic (equal, exact, percentage, shares, itemized)
+- `backend/utils/recurring.py` - When a repeating expense is due and adding it, plus what happens to one when its people or group change
 - `backend/utils/display.py` - Display name helpers for guests and claimed users
 - `backend/utils/guest_merge.py` - Folding a guest's history onto a user id, shared by claiming and owner-driven merging; sums colliding splits so one person never ends up twice on one expense
 - `backend/utils/email.py` - Brevo API email service for transactional emails
@@ -71,6 +73,7 @@ Splitwiser is a Splitwise clone for expense splitting among friends and groups. 
 - `frontend/src/utils/expenseKind.ts` - Single source for an expense row's kind: the `ExpenseKind`/`EntryKind` types, derivation from `kind` with an `is_settlement` fallback for rows cached by stale bundles, and the per-kind helpers (`fallbackIcon`, `payerVerb`)
 - `frontend/src/utils/expenseCalculations.ts` - Frontend split calculations
 - `frontend/src/utils/tabShares.ts` - Live preview of tab shares, plus the itemized per-person breakdown behind each total; TS port of `backend/utils/tabs.py`
+- `frontend/src/utils/recurring.ts` - Repeat options and the date preview on the expense form; TS port of `backend/utils/recurring.py::next_occurrence`
 - `frontend/src/utils/venmo.ts` - Venmo deeplink builder for settle up (USD only), plus the note explaining a currency it cannot send
 - `frontend/src/components/VenmoButton.tsx` - the hand-off itself, shared by every settle-up surface: a real link that upgrades a plain click to the installed app
 - `frontend/src/utils/settleAmount.ts` - what a typed settle-up figure means against the suggested one (full / partial / over) and the copy that says so; `settlementExpense` is the one place a settlement expense is shaped
@@ -92,6 +95,7 @@ Splitwiser is a Splitwise clone for expense splitting among friends and groups. 
 - `frontend/src/components/tab/TabList.tsx` - Tabs as re-entry rows: open ones on the home page and Activity, open and closed on `/tabs`
 - `frontend/src/routes/GrouplessPage.tsx` - `/groups/groupless`: every expense you're on with no group (split directly, a closed tab's, a direct payment, or one whose group was deleted). Linked from the bottom of Groups, since a bill whose only other people are guests has no person page to find it on
 - `frontend/src/routes/TabsPage.tsx` - `/tabs`: every tab you opened, closed ones included — the only way back to a tab settled outside the app or whose expense was deleted. Linked from Activity as "Past tabs"; `utils/closedTab.ts` says where each closed one went
+- `frontend/src/routes/RecurringPage.tsx` - `/recurring`: every repeating expense you can manage; a row opens `components/recurring/RecurringSheet.tsx`. Set up from "Repeats" in AddExpenseModal
 - `frontend/src/hooks/useItemizedExpense.ts` - Itemized expense state management
 - `frontend/src/components/summary/SummarySection.tsx` - Spending summary (consumption, not balances)
 - `frontend/src/components/summary/MemberConsumptionTable.tsx` - Per-member rows
@@ -122,6 +126,7 @@ Splitwiser is a Splitwise clone for expense splitting among friends and groups. 
 - An expense has a `kind`: `expense` | `settlement` | `income` (`is_settlement` survives as a compat alias, derived from `kind` on every response). Income is money received — the dual of an expense: it runs every ledger loop with the sign flipped (`utils/balances.py::ledger_sign`) and is excluded from the consumption summary. **Any new loop over expenses must handle `kind`.**
 - A settlement is an ordinary expense with `kind="settlement"`, so the backend never cared whether the amount matched the plan. The settle screens let it differ: a suggested payment can be recorded for a different figure (overpaying is allowed — the payer comes out owed the excess, and the copy says so rather than promising who pays it), and a payment to somebody the plan never named can be recorded outright, which is the one thing that legitimately re-plans the group
 - `AppDataContext.refreshGeneration` is bumped by every `refreshAll()`, and every screen-local fetch (`useGroupData`, `useExpenseFeed`, `useSettlement`, `useTabs`, the person page) re-runs on it. Mutations call `refreshAll()` alone — never a local `reload()` beside it, which would fetch twice — and the initial load does not bump it. This is how an expense added from the shell's modal reaches the group page that is open behind it; see `docs/PWA.md`
+- Repeating expenses are posted by the first request after they fall due (`utils/recurring.py::post_due_expenses`, an app-wide dependency), not by a scheduler, because the machine suspends when idle. Anything that removes a person or a group, or changes a guest's id, must call the matching helper there. See `docs/FEATURES.md`
 - Settling up can hand off to Venmo (app scheme first, https fallback) with the amount pre-filled; it never marks anything paid, since there is no callback. Offered on every surface that settles a specific debt — `/settle`, a group's Simplify Debts, a person's Settle up, the overview's "Clear it in N payments" — but only for debts the signed-in user is party to, and on the off-plan sheet only when the signed-in user is the payer
 - Tabs are share-link bills with no group: high-entropy expiring write tokens, anonymous claimers held by their own claim token, signed-in claimers seated as their account so the closed tab becomes a real shared expense, unclaimed lines spread across everyone at close. A claimer can Venmo the host straight from the claim page — the surface where the hand-off matters most, since they often owe somebody they have no other way to pay
 - Receipt uploads (images and PDFs) stored in `data/receipts/` directory (configurable via `DATA_DIR` env var); PDFs are rasterized per-page for the LLM but the original file is preserved. Served from `/static/receipts/`, which reaches the browser as `/api/static/receipts/` — so the service worker's navigation fallback must keep its hands off `/api/` (see `navigateFallbackDenylist` in `frontend/vite.config.ts`)
@@ -303,6 +308,12 @@ ALTER TABLE table_name ADD COLUMN column_name TYPE DEFAULT 'value';
 - The detail response carries `tab_id` when the expense is what a closed tab
   resolved into, and only for that tab's owner — see `docs/TABS.md`
 
+### Repeating expenses
+- `POST /recurring` - An expense plus `frequency` and `timezone`; adds the first one now if its date has come. Not for settlements or ITEMIZED splits
+- `GET /recurring` - Those in your groups and your own outside them; `?group_id=` for one group
+- `PATCH /recurring/{id}` - Description, amount, frequency or `next_date`, for future posts only
+- `POST /recurring/{id}/pause`, `POST /recurring/{id}/resume`, `DELETE /recurring/{id}` - Expenses already added stay
+
 ### Friends
 - `POST /friends`, `GET /friends` - Friend management
 - `POST /friends/request` - Send friend request email
@@ -353,6 +364,8 @@ Public (no auth, rate-limited):
 - Group: `default_currency`, `icon`, `share_link_id`, `is_public`
 - GroupMember: `managed_by_id`, `managed_by_type`
 - Expense: `exchange_rate`, `split_type`, `receipt_image_path`, `icon`, `notes`, `payer_is_guest`, `kind` (`expense` | `settlement` | `income`, NOT NULL, default `'expense'`; `is_settlement` stays as the compat alias)
+- Expense: `recurring_expense_id` (the schedule that added it; null once that is deleted)
+- RecurringExpense: `frequency`, `start_date` (the pattern's anchor), `next_date`, `last_date`, `timezone`, `active`, `needs_attention`
 - ExpenseSplit: `is_guest`
 - GuestMember: `claimed_by_id`, `managed_by_id`, `managed_by_type`
 - RefreshToken: `token_hash`, `expires_at`, `revoked`

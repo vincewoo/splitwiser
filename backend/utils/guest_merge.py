@@ -21,6 +21,7 @@ from typing import Dict
 from sqlalchemy.orm import Session
 
 import models
+from utils.recurring import move_guest_schedules
 
 
 def absorb_guest_into_user(db: Session, guest: models.GuestMember, user_id: int) -> Dict[str, int]:
@@ -83,6 +84,9 @@ def absorb_guest_into_user(db: Session, guest: models.GuestMember, user_id: int)
             target.shares = (target.shares or 0) + (split.shares or 0)
         db.delete(split)
         counts["splits_merged"] += 1
+
+    # -------------------------------------------------- repeating expenses
+    move_guest_schedules(db, guest.id, user_id)
 
     # ---------------------------------------------- itemized assignments
     guest_assignments = db.query(models.ExpenseItemAssignment).filter(

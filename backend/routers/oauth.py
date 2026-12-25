@@ -11,6 +11,7 @@ import schemas
 from database import get_db
 from oauth.google import GoogleOAuthError, verify_google_token
 from utils.rate_limiter import auth_rate_limiter
+from utils.recurring import move_guest_schedules
 from utils.validation import get_user_by_email, normalize_email
 
 router = APIRouter(prefix="/auth/google", tags=["oauth"])
@@ -229,6 +230,8 @@ def _claim_guest_for_user(db: Session, user: models.User, guest_id: int, share_l
         "payer_id": user.id,
         "payer_is_guest": False
     })
+
+    move_guest_schedules(db, guest.id, user.id)
 
     # Update managed guests to be managed by the new user
     managed_guests = db.query(models.GuestMember).filter(

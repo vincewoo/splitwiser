@@ -17,6 +17,7 @@ import PersonPage from './routes/PersonPage';
 import SettleUpPage from './routes/SettleUpPage';
 import TabBoardPage from './routes/TabBoardPage';
 import TabsPage from './routes/TabsPage';
+import RecurringPage from './routes/RecurringPage';
 import GrouplessPage from './routes/GrouplessPage';
 import TabClosePage from './routes/TabClosePage';
 import TabClaimPage from './routes/TabClaimPage';
@@ -85,6 +86,7 @@ function App() {
                 <Route path="/friends/:friendId" element={<PersonPage />} />
                 <Route path="/activity" element={<ActivityPage />} />
                 <Route path="/settle" element={<SettleUpPage />} />
+                <Route path="/recurring" element={<RecurringPage />} />
                 <Route path="/tabs" element={<TabsPage />} />
                 <Route path="/tabs/:tabId" element={<TabBoardPage />} />
                 <Route path="/tabs/:tabId/close" element={<TabClosePage />} />
