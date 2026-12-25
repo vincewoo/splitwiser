@@ -1,7 +1,7 @@
 """Groups router: create, read, update, delete groups."""
 
 import json
-from typing import Annotated
+from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import func
@@ -12,9 +12,9 @@ import schemas
 from database import get_db
 from dependencies import get_current_user
 from utils import summary_cache
-from utils.balances import ledger_sign
 from utils.currency import fetch_historical_exchange_rate
 from utils.display import get_guest_display_name, get_public_user_display_name
+from utils.group_balances import build_group_balances
 from utils.rate_limiter import summary_rate_limiter
 from utils.summary import calculate_consumption_summary
 from utils.validation import get_group_or_404, verify_group_membership, verify_group_ownership
@@ -666,7 +666,8 @@ def get_public_group_expenses(
 @router.get("/public/{share_link_id}/balances", response_model=list[schemas.GroupBalance])
 def get_public_group_balances(
     share_link_id: str,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    convert_to: Optional[str] = None  # As on the member endpoint: one currency, at historical rates
 ):
     group = db.query(models.Group).filter(
         models.Group.share_link_id == share_link_id,
@@ -676,200 +677,7 @@ def get_public_group_balances(
     if not group:
         raise HTTPException(status_code=404, detail="Public group not found")
 
-    # Get all expenses in group
-    expenses = db.query(models.Expense).filter(models.Expense.group_id == group.id).all()
-
-    # Batch fetch splits for all expenses
-    expense_ids = [e.id for e in expenses]
-    splits_by_expense = {}
-    if expense_ids:
-        all_splits = db.query(models.ExpenseSplit).filter(
-            models.ExpenseSplit.expense_id.in_(expense_ids)
-        ).all()
-        for split in all_splits:
-            if split.expense_id not in splits_by_expense:
-                splits_by_expense[split.expense_id] = []
-            splits_by_expense[split.expense_id].append(split)
-
-    # Calculate net balances per participant (keyed by (id, is_guest) tuple)
-    net_balances = {}  # (user_id, is_guest) -> {currency -> amount}
-
-    for expense in expenses:
-        splits = splits_by_expense.get(expense.id, [])
-        # Income flips direction: the receiver owes the split participants.
-        # Mirrors utils/balances._accumulate_balances, of which this loop is
-        # a copy.
-        sign = ledger_sign(expense)
-
-        for split in splits:
-            key = (split.user_id, split.is_guest)
-            if key not in net_balances:
-                net_balances[key] = {}
-            if expense.currency not in net_balances[key]:
-                net_balances[key][expense.currency] = 0
-
-            # Debtor decreases balance
-            net_balances[key][expense.currency] -= sign * split.amount_owed
-
-            # Creditor (payer) increases balance
-            payer_key = (expense.payer_id, expense.payer_is_guest)
-            if payer_key not in net_balances:
-                net_balances[payer_key] = {}
-            if expense.currency not in net_balances[payer_key]:
-                net_balances[payer_key][expense.currency] = 0
-            net_balances[payer_key][expense.currency] += sign * split.amount_owed
-
-    # Get all managed guests in this group
-    managed_guests = db.query(models.GuestMember).filter(
-        models.GuestMember.group_id == group.id,
-        models.GuestMember.managed_by_id != None
-    ).all()
-
-    # Get all managed members in this group
-    managed_members = db.query(models.GroupMember).filter(
-        models.GroupMember.group_id == group.id,
-        models.GroupMember.managed_by_id != None
-    ).all()
-
-    # Track which guests/members were aggregated with which managers (for breakdown display)
-    manager_guest_breakdown = {}
-
-    # Aggregate managed guest balances with their managers
-    for guest in managed_guests:
-        if guest.claimed_by_id:
-            # If guest is claimed, their balance is now under the user ID
-            guest_key = (guest.claimed_by_id, False)
-        else:
-            # If guest is unclaimed, their balance is under the guest ID
-            guest_key = (guest.id, True)
-
-        manager_is_guest = (guest.managed_by_type == 'guest')
-        manager_key = (guest.managed_by_id, manager_is_guest)
-
-        if guest_key in net_balances:
-            guest_currencies = net_balances[guest_key]
-            for currency, amount in guest_currencies.items():
-                if manager_key not in net_balances:
-                    net_balances[manager_key] = {}
-                if currency not in net_balances[manager_key]:
-                    net_balances[manager_key][currency] = 0
-
-                net_balances[manager_key][currency] += amount
-
-                # Get the display name - use User's full_name if claimed, otherwise guest name
-                display_name = get_guest_display_name(guest, db)
-
-                breakdown_key = (guest.managed_by_id, manager_is_guest, currency)
-                if breakdown_key not in manager_guest_breakdown:
-                    manager_guest_breakdown[breakdown_key] = []
-                manager_guest_breakdown[breakdown_key].append((display_name, amount))
-
-            del net_balances[guest_key]
-
-    # Batch fetch users for managed members
-    managed_user_ids = {m.user_id for m in managed_members}
-    managed_users_map = {}
-    if managed_user_ids:
-        managed_users = db.query(models.User).filter(models.User.id.in_(managed_user_ids)).all()
-        managed_users_map = {u.id: u for u in managed_users}
-
-    # Aggregate managed member balances with their managers
-    for managed_member in managed_members:
-        member_key = (managed_member.user_id, False)
-        manager_is_guest = (managed_member.managed_by_type == 'guest')
-        manager_key = (managed_member.managed_by_id, manager_is_guest)
-
-        if member_key in net_balances:
-            member_currencies = net_balances[member_key]
-            for currency, amount in member_currencies.items():
-                if manager_key not in net_balances:
-                    net_balances[manager_key] = {}
-                if currency not in net_balances[manager_key]:
-                    net_balances[manager_key][currency] = 0
-
-                net_balances[manager_key][currency] += amount
-
-                # Get member name for breakdown
-                member_user = managed_users_map.get(managed_member.user_id)
-                member_name = get_public_user_display_name(member_user) if member_user else "Unknown Member"
-
-                breakdown_key = (managed_member.managed_by_id, manager_is_guest, currency)
-                if breakdown_key not in manager_guest_breakdown:
-                    manager_guest_breakdown[breakdown_key] = []
-                manager_guest_breakdown[breakdown_key].append((member_name, amount))
-
-            del net_balances[member_key]
-
-    from utils.currency import (
-        format_currency,  # Import here to avoid circular dependencies if any, though likely fine at top
-    )
-
-    # Batch fetch remaining participants (Users and GuestMembers)
-    user_ids_to_fetch = set()
-    guest_ids_to_fetch = set()
-
-    for participant_id, is_guest in net_balances.keys():
-        if is_guest:
-            guest_ids_to_fetch.add(participant_id)
-        else:
-            user_ids_to_fetch.add(participant_id)
-
-    users_map = {}
-    if user_ids_to_fetch:
-        users = db.query(models.User).filter(models.User.id.in_(user_ids_to_fetch)).all()
-        users_map = {u.id: u for u in users}
-
-    guests_map = {}
-    if guest_ids_to_fetch:
-        guests = db.query(models.GuestMember).filter(models.GuestMember.id.in_(guest_ids_to_fetch)).all()
-        guests_map = {g.id: g for g in guests}
-
-        # Also need to resolve names for guests which might require claimed user fetching
-        claimed_ids = {g.claimed_by_id for g in guests if g.claimed_by_id}
-        # Add to users_map if not already there (though likely distinct set from user_ids_to_fetch)
-        missing_claimed_ids = claimed_ids - set(users_map.keys())
-        if missing_claimed_ids:
-            claimed_users = db.query(models.User).filter(models.User.id.in_(missing_claimed_ids)).all()
-            for u in claimed_users:
-                users_map[u.id] = u
-
-    # Build response with participant details
-    result = []
-    for (participant_id, is_guest), currencies in net_balances.items():
-        if is_guest:
-            guest = guests_map.get(participant_id)
-            if guest:
-                if guest.claimed_by_id and guest.claimed_by_id in users_map:
-                    u = users_map[guest.claimed_by_id]
-                    name = get_public_user_display_name(u)
-                else:
-                    name = guest.name
-            else:
-                name = "Unknown Guest"
-        else:
-            user = users_map.get(participant_id)
-            name = get_public_user_display_name(user) if user else "Unknown User"
-
-        for currency, amount in currencies.items():
-            if amount != 0:
-                managed_guests_list = []
-                breakdown_key = (participant_id, is_guest, currency)
-                if breakdown_key in manager_guest_breakdown:
-                    managed_guests_list = [
-                        f"{guest_name} ({format_currency(amount, currency)})"
-                        for guest_name, amount in manager_guest_breakdown[breakdown_key]
-                    ]
-
-                result.append(schemas.GroupBalance(
-                    user_id=participant_id,
-                    is_guest=is_guest,
-                    full_name=name,
-                    amount=amount,
-                    currency=currency,
-                    managed_guests=managed_guests_list
-                ))
-
-    return result
+    return build_group_balances(db, group.id, convert_to, get_public_user_display_name)
 
 
 # NOTE: Route ordering matters — this must precede any route with a bare
