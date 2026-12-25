@@ -40,6 +40,7 @@ import models
 import schemas
 from database import get_db
 from dependencies import get_current_user, get_optional_current_user
+from utils.expense_history import CREATED, record_event
 from utils.rate_limiter import RateLimiter
 from utils.tabs import compute_tab_shares
 
@@ -239,6 +240,18 @@ def _serialize_participants(db: Session, tab_id: int) -> List[schemas.TabPartici
     ]
 
 
+def _live_expense_id(db: Session, tab: models.Tab) -> Optional[int]:
+    """
+    The expense this tab became, unless it has been deleted.
+
+    The tab keeps its link through a delete so that restoring the expense
+    restores the way back too. Until then the tab reads as having none.
+    """
+    if tab.expense_id is None:
+        return None
+    return db.query(models.Expense.id).filter(models.Expense.id == tab.expense_id).scalar()
+
+
 def _tab_out(db: Session, tab: models.Tab) -> schemas.TabOut:
     return schemas.TabOut(
         id=tab.id,
@@ -251,7 +264,7 @@ def _tab_out(db: Session, tab: models.Tab) -> schemas.TabOut:
         created_by_id=tab.created_by_id,
         payer_id=tab.payer_id,
         payer_participant_id=tab.payer_participant_id,
-        expense_id=tab.expense_id,
+        expense_id=_live_expense_id(db, tab),
         closed_at=tab.closed_at,
         items=_serialize_items(db, tab.id),
         participants=_serialize_participants(db, tab.id),
@@ -986,6 +999,7 @@ def close_tab(
     tab.payer_id = payer.user_id
     tab.payer_participant_id = payer.id
     tab.expense_id = expense.id
+    record_event(db, expense, current_user.id, CREATED)
     # The link is deliberately NOT revoked here. People are still holding it
     # open on their phones when the host closes, and a revoked link would show
     # them an error instead of what they ended up owing. Writes are already

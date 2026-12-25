@@ -443,8 +443,9 @@ const GroupPersonSheet: React.FC<GroupPersonSheetProps> = ({
                     {confirmingRemove ? (
                         <div className="flex flex-col gap-2 p-3 rounded-sw-card bg-sw-neg-soft">
                             <p className="text-[12.5px] text-sw-neg">
-                                Remove {name} from this group? Their expenses stay,
-                                so the group total does not move.
+                                {person.kind === 'guest'
+                                    ? `Remove ${name} from this group? Expenses they paid for move to Deleted expenses, and their share comes off the rest.`
+                                    : `Remove ${name} from this group? Their expenses stay, so the group total does not move.`}
                             </p>
                             <div className="flex gap-2">
                                 <Button

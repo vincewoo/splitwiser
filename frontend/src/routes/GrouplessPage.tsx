@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, Receipt } from '@phosphor-icons/react';
 import PageHeader from './PageHeader';
 import ExpenseFeedRow from '../components/ExpenseFeedRow';
+import DeletedExpensesLink from '../components/expense/DeletedExpensesLink';
 import OpenExpenseModal from '../components/OpenExpenseModal';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useExpenseFeed } from '../hooks/useExpenseFeed';
@@ -75,6 +76,7 @@ const GrouplessPage: React.FC = () => {
                         ))}
                     </div>
                 )}
+                {!loading && <DeletedExpensesLink to="/groups/groupless/deleted" />}
             </div>
 
             <OpenExpenseModal openExpense={openExpense} />

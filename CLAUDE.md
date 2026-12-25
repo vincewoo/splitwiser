@@ -12,7 +12,7 @@ Splitwiser is a Splitwise clone for expense splitting among friends and groups. 
 
 **Main Application:**
 - `backend/main.py` - FastAPI app initialization and router registration
-- `backend/models.py` - SQLAlchemy models: User, Group, GroupMember, Friendship, Expense, ExpenseSplit, GuestMember, RefreshToken, ExpenseItem, ExpenseItemAssignment, Tab, TabItem, TabParticipant, TabItemClaim
+- `backend/models.py` - SQLAlchemy models: User, Group, GroupMember, Friendship, Expense, ExpenseSplit, GuestMember, RefreshToken, ExpenseItem, ExpenseItemAssignment, Tab, TabItem, TabParticipant, TabItemClaim, ExpenseEvent
 - `backend/schemas.py` - Pydantic schemas for request/response validation
 - `backend/auth.py` - JWT token creation and password hashing
 - `backend/database.py` - SQLite database configuration
@@ -36,6 +36,7 @@ Splitwiser is a Splitwise clone for expense splitting among friends and groups. 
 - `backend/utils/splits.py` - Split calculation logic (equal, exact, percentage, shares, itemized)
 - `backend/utils/display.py` - Display name helpers for guests and claimed users
 - `backend/utils/guest_merge.py` - Folding a guest's history onto a user id, shared by claiming and owner-driven merging; sums colliding splits so one person never ends up twice on one expense
+- `backend/utils/expense_history.py` - Who added, changed, deleted and restored an expense: `record_event`, and the snapshot diff behind an edit's list of changes
 - `backend/utils/email.py` - Brevo API email service for transactional emails
 - `backend/utils/summary.py` - Consumption aggregation primitive
 - `backend/utils/group_balances.py` - The balance rows a group shows, with the breakdown of who each person is settling for; shared by the member endpoint and the public share link so the two cannot disagree
@@ -91,6 +92,8 @@ Splitwiser is a Splitwise clone for expense splitting among friends and groups. 
 - `frontend/src/components/PullToRefresh.tsx` - Pull down from the top of any mobile screen to refresh; wraps the shell's routed content once, finds the scroller under the finger, and runs `refreshAll()`. Gesture arithmetic in `utils/pullToRefresh.ts`
 - `frontend/src/components/tab/TabList.tsx` - Tabs as re-entry rows: open ones on the home page and Activity, open and closed on `/tabs`
 - `frontend/src/routes/GrouplessPage.tsx` - `/groups/groupless`: every expense you're on with no group (split directly, a closed tab's, a direct payment, or one whose group was deleted). Linked from the bottom of Groups, since a bill whose only other people are guests has no person page to find it on
+- `frontend/src/routes/DeletedExpensesPage.tsx` - `/groups/:groupId/deleted` and `/groups/groupless/deleted`: who deleted what, and Restore. Linked from the foot of each list
+- `frontend/src/components/expense/ExpenseHistory.tsx` - An expense's history, in the detail modal, the desktop pane and the deleted list; `utils/expenseHistory.ts` turns recorded changes into sentences
 - `frontend/src/routes/TabsPage.tsx` - `/tabs`: every tab you opened, closed ones included — the only way back to a tab settled outside the app or whose expense was deleted. Linked from Activity as "Past tabs"; `utils/closedTab.ts` says where each closed one went
 - `frontend/src/hooks/useItemizedExpense.ts` - Itemized expense state management
 - `frontend/src/components/summary/SummarySection.tsx` - Spending summary (consumption, not balances)
@@ -120,6 +123,7 @@ Splitwiser is a Splitwise clone for expense splitting among friends and groups. 
 - Refresh tokens stored hashed (SHA-256) in database with server-side revocation
 - Itemized expenses use proportional tax/tip distribution. `utils/splits.py::allocate_items` is the single implementation: the write path collapses it to one total per person, the balance sheet keeps the per-line detail including which person absorbed the remainder cents
 - An expense has a `kind`: `expense` | `settlement` | `income` (`is_settlement` survives as a compat alias, derived from `kind` on every response). Income is money received — the dual of an expense: it runs every ledger loop with the sign flipped (`utils/balances.py::ledger_sign`) and is excluded from the consumption summary. **Any new loop over expenses must handle `kind`.**
+- Deleting an expense is soft (`Expense.deleted_at`). A hook in `models.py` hides deleted rows from every ORM SELECT on `Expense`; opt in with `.execution_options(include_deleted=True)`. Bulk updates and raw SQL still see them, deliberately. **Any new code that writes an expense must call `record_event` before committing.**
 - A settlement is an ordinary expense with `kind="settlement"`, so the backend never cared whether the amount matched the plan. The settle screens let it differ: a suggested payment can be recorded for a different figure (overpaying is allowed — the payer comes out owed the excess, and the copy says so rather than promising who pays it), and a payment to somebody the plan never named can be recorded outright, which is the one thing that legitimately re-plans the group
 - `AppDataContext.refreshGeneration` is bumped by every `refreshAll()`, and every screen-local fetch (`useGroupData`, `useExpenseFeed`, `useSettlement`, `useTabs`, the person page) re-runs on it. Mutations call `refreshAll()` alone — never a local `reload()` beside it, which would fetch twice — and the initial load does not bump it. This is how an expense added from the shell's modal reaches the group page that is open behind it; see `docs/PWA.md`
 - Settling up can hand off to Venmo (app scheme first, https fallback) with the amount pre-filled; it never marks anything paid, since there is no callback. Offered on every surface that settles a specific debt — `/settle`, a group's Simplify Debts, a person's Settle up, the overview's "Clear it in N payments" — but only for debts the signed-in user is party to, and on the off-plan sheet only when the signed-in user is the payer
@@ -297,6 +301,9 @@ ALTER TABLE table_name ADD COLUMN column_name TYPE DEFAULT 'value';
 
 ### Expenses
 - `POST /expenses`, `GET /expenses`, `GET /expenses/{expense_id}`, `PUT /expenses/{expense_id}`, `DELETE /expenses/{expense_id}` - Expense CRUD
+- `GET /expenses/{expense_id}/history` - Who added, changed, deleted and restored it, newest first; answers for deleted expenses too
+- `GET /expenses/deleted` - Deleted expenses in no group that you were on, or a group's with `?group_id=`
+- `POST /expenses/{expense_id}/restore` - Bring a deleted expense back; allowed to whoever may delete it
 - Split types: EQUAL, EXACT, PERCENTAGE, SHARES, ITEMIZED
 - `POST`/`PUT /expenses` accept `kind` (`expense` | `settlement` | `income`). The legacy `is_settlement` alias still works; contradictions between the two are rejected (422). Income must have `amount > 0` and a non-ITEMIZED split (400). A PUT naming neither field preserves the stored kind
 - `PUT /expenses/{id}` can add ad-hoc guests to a **non-group, ITEMIZED** expense: `expense_guests` (`{temp_id, name}`) entries whose name (trimmed, case-insensitive) matches no guest on the expense are created, and item assignments reference them by `temp_guest_id`. A group expense, a non-ITEMIZED split or a blank name is a 400
@@ -352,7 +359,8 @@ Public (no auth, rate-limited):
 - User: `default_currency`, `venmo_username` (no @; friends and fellow group members, plus the host's on a tab's share link — never on a group's)
 - Group: `default_currency`, `icon`, `share_link_id`, `is_public`
 - GroupMember: `managed_by_id`, `managed_by_type`
-- Expense: `exchange_rate`, `split_type`, `receipt_image_path`, `icon`, `notes`, `payer_is_guest`, `kind` (`expense` | `settlement` | `income`, NOT NULL, default `'expense'`; `is_settlement` stays as the compat alias)
+- Expense: `exchange_rate`, `split_type`, `receipt_image_path`, `icon`, `notes`, `payer_is_guest`, `kind` (`expense` | `settlement` | `income`, NOT NULL, default `'expense'`; `is_settlement` stays as the compat alias), `deleted_at` / `deleted_by_id` (soft delete)
+- ExpenseEvent: `expense_id`, `actor_id`, `action`, `changes` (JSON), `created_at`
 - ExpenseSplit: `is_guest`
 - GuestMember: `claimed_by_id`, `managed_by_id`, `managed_by_type`
 - RefreshToken: `token_hash`, `expires_at`, `revoked`
@@ -366,7 +374,7 @@ Public (no auth, rate-limited):
 ## Detailed Documentation
 
 For more detailed information, see the `docs/` directory:
-- `docs/FEATURES.md` - Currency features, dark mode, balance grouping, Venmo hand-off
+- `docs/FEATURES.md` - Currency features, expense history and restoring, dark mode, balance grouping, Venmo hand-off
 - `docs/AUTHENTICATION.md` - Refresh tokens, email notifications
 - `docs/OCR.md` - Receipt scanning system
 - `docs/LLM_RECEIPT_SCANNING.md` - LLM-based receipt scanning implementation plan

@@ -219,7 +219,11 @@ class TestGuests:
         response = client.delete(f"/groups/{group_id}/guests/{guest['id']}",
                                  headers=auth_headers)
         assert response.status_code == 200
-        assert db_session.query(models.GuestMember).get(guest["id"]) is None
+        group = client.get(f"/groups/{group_id}", headers=auth_headers).json()
+        assert group["guests"] == []
+        # Out of the group, but not erased: deleted expenses may still name them.
+        db_session.expire_all()
+        assert db_session.query(models.GuestMember).get(guest["id"]).group_id == models.DELETED_GROUP_ID
 
     def test_removing_a_guest_from_another_group_returns_404(
         self, client, auth_headers, group_id

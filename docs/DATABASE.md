@@ -61,7 +61,19 @@ CREATE TABLE expenses (
     icon TEXT,
     notes TEXT,
     is_settlement BOOLEAN DEFAULT FALSE,  -- compat alias for kind = 'settlement'
-    kind TEXT NOT NULL DEFAULT 'expense'  -- 'expense' | 'settlement' | 'income'
+    kind TEXT NOT NULL DEFAULT 'expense',  -- 'expense' | 'settlement' | 'income'
+    deleted_at DATETIME,  -- set = deleted: hidden from ORM SELECTs, restorable
+    deleted_by_id INTEGER
+);
+
+-- Expense history: who added, changed, deleted and restored each expense
+CREATE TABLE expense_events (
+    id INTEGER PRIMARY KEY,
+    expense_id INTEGER NOT NULL,
+    actor_id INTEGER NOT NULL,
+    action TEXT NOT NULL,  -- 'created' | 'updated' | 'deleted' | 'restored'
+    changes TEXT,          -- JSON list, on 'updated' only
+    created_at DATETIME NOT NULL
 );
 
 -- Expense Splits

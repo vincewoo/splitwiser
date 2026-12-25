@@ -34,6 +34,7 @@ vi.mock('../routes/OverviewPage', () => page('Overview'));
 vi.mock('../routes/GroupsPage', () => page('Groups'));
 vi.mock('../routes/GroupPage', () => page('Group'));
 vi.mock('../routes/GrouplessPage', () => page('Groupless'));
+vi.mock('../routes/DeletedExpensesPage', () => page('DeletedExpenses'));
 vi.mock('../routes/PersonPage', () => page('Person'));
 vi.mock('../routes/SettleUpPage', () => page('SettleUp'));
 vi.mock('../routes/TabBoardPage', () => page('TabBoard'));
@@ -58,6 +59,12 @@ describe('App routes', () => {
 
         expect(screen.getByText('Groupless page')).toBeInTheDocument();
         expect(screen.queryByText('Group page')).not.toBeInTheDocument();
+    });
+
+    it.each(['/groups/groupless/deleted', '/groups/7/deleted'])('sends %s to deleted expenses', (path) => {
+        renderAt(path);
+
+        expect(screen.getByText('DeletedExpenses page')).toBeInTheDocument();
     });
 
     it('still sends a group id to the group', () => {

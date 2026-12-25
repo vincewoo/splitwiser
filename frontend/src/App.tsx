@@ -18,6 +18,7 @@ import SettleUpPage from './routes/SettleUpPage';
 import TabBoardPage from './routes/TabBoardPage';
 import TabsPage from './routes/TabsPage';
 import GrouplessPage from './routes/GrouplessPage';
+import DeletedExpensesPage from './routes/DeletedExpensesPage';
 import TabClosePage from './routes/TabClosePage';
 import TabClaimPage from './routes/TabClaimPage';
 import TabPassPage from './routes/TabPassPage';
@@ -80,7 +81,9 @@ function App() {
                 <Route path="/" element={<OverviewPage />} />
                 <Route path="/groups" element={<GroupsPage />} />
                 <Route path="/groups/groupless" element={<GrouplessPage />} />
+                <Route path="/groups/groupless/deleted" element={<DeletedExpensesPage />} />
                 <Route path="/groups/:groupId" element={<GroupPage />} />
+                <Route path="/groups/:groupId/deleted" element={<DeletedExpensesPage />} />
                 <Route path="/people" element={<PeoplePage />} />
                 <Route path="/friends/:friendId" element={<PersonPage />} />
                 <Route path="/activity" element={<ActivityPage />} />

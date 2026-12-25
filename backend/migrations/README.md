@@ -16,6 +16,18 @@ For Fly.io deployments, you can run migrations by SSH-ing into the container unl
 
 ---
 
+## Migration: Add expense soft delete
+
+**File:** `add_expense_soft_delete.py` (runs on every boot from `start.sh`)
+
+Adds `deleted_at` and `deleted_by_id` to `expenses`, both NULL, so every existing
+expense stays live. The app creates the `expense_events` table as it starts.
+
+Rolling back to a build from before this needs care: old code ignores the
+columns, so expenses deleted since would count again.
+
+---
+
 ## Migration: Add Google OAuth
 
 **File:** `add_google_oauth.py`

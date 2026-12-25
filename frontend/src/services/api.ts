@@ -428,6 +428,38 @@ export const expensesApi = {
         return response;
     },
 
+    /** Who added, changed, deleted and restored it, newest first. */
+    getHistory: async (expenseId: number) => {
+        const response = await apiFetch(`/expenses/${expenseId}/history`);
+        if (!response.ok) throw new Error('Failed to fetch expense history');
+        return response.json();
+    },
+
+    /** A group's deleted expenses, or without one, those in no group. */
+    getDeleted: async (groupId?: number) => {
+        const response = await apiFetch(
+            groupId === undefined ? '/expenses/deleted' : `/expenses/deleted?group_id=${groupId}`
+        );
+        if (!response.ok) throw new Error('Failed to fetch deleted expenses');
+        return response.json();
+    },
+
+    restore: async (expenseId: number) => {
+        let response: Response;
+        try {
+            response = await apiFetch(`/expenses/${expenseId}/restore`, { method: 'POST' });
+        } catch {
+            throw new Error('Restoring needs a connection. Check yours and try again.');
+        }
+        if (!response.ok) {
+            const body = await response.json().catch(() => null);
+            throw new Error(
+                typeof body?.detail === 'string' ? body.detail : 'Couldn’t restore this expense. Try again.'
+            );
+        }
+        return response.json();
+    },
+
     // Expense guest methods
     toggleExpenseGuestPaid: async (expenseId: number, guestId: number, paid: boolean) => {
         const response = await apiFetch(`/expenses/${expenseId}/guests/${guestId}/paid`, {

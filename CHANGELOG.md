@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **Expense history and restoring**: an open expense lists who added, changed,
+  deleted and restored it, and what each edit changed. Deleting no longer erases:
+  *Deleted expenses*, at the bottom of a group's expenses and of the group-less
+  list, says who deleted what and brings it back, receipt included.
 - **Pull to refresh**: drag down from the top of any screen on mobile to
   refresh it. The installed app owns the viewport, so the browser's own
   pull-to-refresh never fired.

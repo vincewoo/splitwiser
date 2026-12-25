@@ -1207,7 +1207,7 @@ class TestDeletingTheExpenseATabResolvedInto:
         assert closed.status_code == 200, closed.text
         return tab, closed.json()["expense_id"]
 
-    def test_deleting_the_expense_detaches_the_tab(self, client, db_session):
+    def test_deleting_the_expense_detaches_the_tab_until_it_is_restored(self, client):
         headers = register(client, "vince@example.com", "Vince Woo")
         tab, expense_id = self._close(client, headers)
 
@@ -1215,10 +1215,15 @@ class TestDeletingTheExpenseATabResolvedInto:
             client.delete(f"/expenses/{expense_id}", headers=headers).status_code == 200
         )
 
-        row = db_session.query(models.Tab).filter(models.Tab.id == tab["id"]).first()
-        assert row.expense_id is None
+        after = client.get(f"/tabs/{tab['id']}", headers=headers).json()
+        assert after["expense_id"] is None
         # Detached, not reopened: the claims were already spent.
-        assert row.status == "closed"
+        assert after["status"] == "closed"
+
+        # Restoring the expense brings the way back to the tab with it.
+        client.post(f"/expenses/{expense_id}/restore", headers=headers)
+        assert client.get(f"/tabs/{tab['id']}", headers=headers).json()["expense_id"] == expense_id
+        assert client.get(f"/expenses/{expense_id}", headers=headers).json()["tab_id"] == tab["id"]
 
     def test_a_deleted_tab_does_not_haunt_the_next_expense(self, client):
         """The reported bug: a new tab's expense opened the tab before it."""
@@ -1230,8 +1235,8 @@ class TestDeletingTheExpenseATabResolvedInto:
         )
 
         new_tab, new_expense_id = self._close(client, headers, name="Taberna Real")
-        # The freed rowid comes back — that is what made this reachable at all.
-        assert new_expense_id == old_expense_id
+        # A deleted expense keeps its row, so its id is never handed on.
+        assert new_expense_id != old_expense_id
 
         detail = client.get(f"/expenses/{new_expense_id}", headers=headers).json()
         assert detail["tab_id"] == new_tab["id"]
@@ -1259,9 +1264,9 @@ class TestDeletingTheExpenseATabResolvedInto:
             headers=headers,
         )
         assert created.status_code == 200, created.text
-        assert created.json()["id"] == expense_id
+        assert created.json()["id"] != expense_id
 
-        detail = client.get(f"/expenses/{expense_id}", headers=headers).json()
+        detail = client.get(f"/expenses/{created.json()['id']}", headers=headers).json()
         assert detail["tab_id"] is None
 
 

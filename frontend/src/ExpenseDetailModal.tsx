@@ -11,6 +11,7 @@ import {
 import ParticipantSelector from './ParticipantSelector';
 import ExpenseSplitTypeSelector from './components/expense/ExpenseSplitTypeSelector';
 import ExpenseItemList from './components/expense/ExpenseItemList';
+import ExpenseHistory from './components/expense/ExpenseHistory';
 import SplitDetailsInput from './components/expense/SplitDetailsInput';
 import IconSelector from './components/expense/IconSelector';
 import AddItemModal from './components/AddItemModal';
@@ -767,7 +768,7 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
                         {showDeleteConfirm && (
                             <div className="bg-sw-neg-soft rounded-sw-card p-4 m-4 sm:m-5">
                                 <p className="text-[12.5px] text-sw-neg mb-3">
-                                    Are you sure you want to delete this expense? This cannot be undone.
+                                    Delete this expense? It stops counting towards balances. You can restore it later from Deleted expenses.
                                 </p>
                                 <div className="flex gap-2">
                                     <Button
@@ -1454,6 +1455,18 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
                                                     </div>
                                                 ))}
                                             </div>
+                                        </div>
+                                    )}
+
+                                    {/* Not on a share link, whose viewers aren't
+                                        told who in the group did what. */}
+                                    {!readOnly && !shareLinkId && (
+                                        <div className="border-t border-sw-line pt-4 mt-4">
+                                            <h4 className={SECTION_CLASS}>History</h4>
+                                            <ExpenseHistory
+                                                expenseId={expense.id}
+                                                currentUserId={currentUserId}
+                                            />
                                         </div>
                                     )}
                                 </div>
