@@ -1,10 +1,13 @@
 /**
  * FAQ content for the Help page.
  *
- * Lifted out of the page component: it is ~700 lines of prose with no
- * behaviour, and mixing it into the JSX made the actual layout impossible to
- * read or restyle.
+ * Lifted out of the page component: it is prose with no behaviour, and mixing
+ * it into the JSX made the actual layout impossible to read or restyle.
+ *
+ * Button and screen names are quoted exactly as the app shows them, so a
+ * renamed control needs its mention here renamed too.
  */
+import { CURRENCIES, formatCurrencyDisplay } from '../utils/currencyHelpers';
 
 export interface FAQSection {
     id: string;
@@ -17,711 +20,391 @@ export interface FAQSection {
 }
 
 export const FAQ_SECTIONS: FAQSection[] = [
-  {
-    id: 'currency',
-    title: 'Currency & Exchange Rates',
-    icon: '💱',
-    items: [
-      {
-        question: 'How does currency conversion work?',
-        answer: [
-          'Splitwiser uses a unique historical exchange rate caching system to ensure accurate expense tracking over time.',
-          '',
-          '• When you create an expense: The exchange rate from that expense\'s date is automatically fetched and cached with the expense.',
-          '• Why this matters: Exchange rates change daily. Without caching historical rates, old expenses would be converted using today\'s rates, making your balance history inaccurate.',
-          '• When viewing balances: Current exchange rates are used for display conversion, but each expense retains its original historical rate.',
-          '',
-          'Example: If you spent €100 in January when 1 EUR = 1.10 USD, that expense is permanently stored with that rate. Even if the euro falls to 1.05 USD later, your January expense still shows as $110.'
-        ]
-      },
-      {
-        question: 'What currencies are supported?',
-        answer: [
-          'Splitwiser supports 7 major world currencies:',
-          '',
-          '🇺🇸 USD - US Dollar',
-          '🇪🇺 EUR - Euro',
-          '🇬🇧 GBP - British Pound',
-          '🇯🇵 JPY - Japanese Yen',
-          '🇨🇦 CAD - Canadian Dollar',
-          '🇨🇳 CNY - Chinese Yuan (Renminbi)',
-          '🇭🇰 HKD - Hong Kong Dollar',
-          '',
-          'Currency selectors show your recently-used currencies first for faster selection.'
-        ]
-      },
-      {
-        question: 'Where do exchange rates come from?',
-        answer: [
-          'We use the Frankfurter API (https://frankfurter.app), which provides:',
-          '',
-          '• Free, no API key required',
-          '• Historical rates back to 1999',
-          '• Data from the European Central Bank',
-          '• Reliable and maintained by the open-source community',
-          '',
-          'If the API is unavailable, we fall back to hardcoded rates so the app continues to work offline.'
-        ]
-      },
-      {
-        question: 'What is a group\'s default currency?',
-        answer: [
-          'Each group has a default currency that streamlines expense management:',
-          '',
-          '• Expense pre-fill: When adding an expense in a group, the currency automatically defaults to the group\'s currency',
-          '• Balance viewing: Toggle to view all balances converted to the group\'s default currency',
-          '• Change anytime: You can update a group\'s default currency in the Edit Group settings',
-          '',
-          'This is especially useful for groups where everyone uses the same currency most of the time.'
-        ]
-      },
-      {
-        question: 'How do I view balances in a single currency?',
-        answer: [
-          'On the group detail page, look for the "Show in [CURRENCY]" toggle button.',
-          '',
-          '• Default view: Balances are grouped by currency with separate sections',
-          '• Converted view: All balances are converted to the group\'s default currency',
-          '',
-          'Example: If you owe Alice $50 USD and €20 EUR, the converted view might show "You owe Alice $73.30" (using current exchange rates).'
-        ]
-      }
-    ]
-  },
-  {
-    id: 'expenses',
-    title: 'Expense Splitting',
-    icon: '💰',
-    items: [
-      {
-        question: 'What split types are available?',
-        answer: [
-          'Splitwiser offers 5 flexible ways to split expenses:',
-          '',
-          '1. Equal Split: Divide evenly among all participants',
-          '2. Exact Amounts: Specify exact dollar amounts for each person',
-          '3. Percentage: Allocate by percentage (must total 100%)',
-          '4. Shares: Divide by shares (e.g., 2 shares to Alice, 1 to Bob)',
-          '5. Itemized: Split by individual items (perfect for restaurant bills)',
-          '',
-          'Choose the method that best fits your expense type.'
-        ]
-      },
-      {
-        question: 'How does itemized splitting work?',
-        answer: [
-          'Itemized splitting is ideal for restaurant bills and shopping trips:',
-          '',
-          '1. Add items manually or scan a receipt with OCR',
-          '2. Assign each item to one or more people',
-          '3. Choose a split method for each item:',
-          '   • Equal: Divide evenly among assignees (default)',
-          '   • Exact: Specify exact dollar amounts per person',
-          '   • Percentage: Split by percentages (must total 100%)',
-          '   • Shares: Split by share ratio (e.g., 2:1)',
-          '4. Mark tax/tip items separately',
-          '5. Tax/tip is distributed proportionally based on each person\'s subtotal',
-          '',
-          'Example: If Alice ordered $15 of food and Bob ordered $10, and there\'s $5 tax/tip:',
-          '• Total food: $25',
-          '• Alice\'s portion of tax/tip: ($15 / $25) × $5 = $3',
-          '• Bob\'s portion of tax/tip: ($10 / $25) × $5 = $2',
-          '• Alice owes: $18, Bob owes: $12',
-          '',
-          'Advanced example with shares: If Alice and Bob share a $10 item with 2:1 shares:',
-          '• Alice gets 2/(2+1) = $6.67',
-          '• Bob gets 1/(2+1) = $3.33'
-        ]
-      },
-      {
-        question: 'Can I add notes to expenses?',
-        answer: 'Yes! Every expense has a Notes field where you can add details, context, or reminders about the expense. Notes are visible to all group members.'
-      },
-      {
-        question: 'Can I attach receipt images?',
-        answer: [
-          'Yes! Splitwiser features advanced two-phase OCR receipt scanning:',
-          '',
-          'Phase 1: Region Definition',
-          '• Automatic text region detection using AI',
-          '• Interactive bounding box editor (drag, resize, delete regions)',
-          '• Pinch-to-zoom and touch gestures for mobile',
-          '• Double-click to add custom regions',
-          '',
-          'Phase 2: Item Review & Editing',
-          '• Split-view with receipt preview and extracted items',
-          '• Inline editing of descriptions and prices',
-          '• Mark items as tax/tip',
-          '• Apply different split methods per item (Equal, Exact, Percentage, Shares)',
-          '• Cropped region preview for each item',
-          '',
-          'Features:',
-          '• 5-minute response caching (minimizes API calls)',
-          '• Automatic image compression',
-          '• Desktop and mobile optimized',
-          '',
-          'Note: Receipt scanning requires an internet connection and Google Cloud Vision API.'
-        ]
-      },
-      {
-        question: 'What happens if I edit an expense?',
-        answer: [
-          'When you edit an expense:',
-          '',
-          '• If you change the date or currency, the historical exchange rate is automatically re-fetched for the new date/currency',
-          '• All splits are recalculated based on the new amounts',
-          '• Balances are updated across all affected participants',
-          '• The expense history is preserved'
-        ]
-      }
-    ]
-  },
-  {
-    id: 'groups',
-    title: 'Groups & Members',
-    icon: '👥',
-    items: [
-      {
-        question: 'What\'s the difference between members and guests?',
-        answer: [
-          'Splitwiser supports two types of participants:',
-          '',
-          'Splitwisers (Registered Members):',
-          '• Have their own account with email/password',
-          '• Can log in and see all their groups',
-          '• Can create groups and add expenses',
-          '• Balances sync across all their groups',
-          '',
-          'Guests (Non-registered):',
-          '• Added by name only (no account required)',
-          '• Participate in expenses like regular members',
-          '• Can later "claim" their profile to become a registered user',
-          '• Perfect for casual participants or one-time events'
-        ]
-      },
-      {
-        question: 'How do I add a guest to a group?',
-        answer: [
-          'Adding a guest is simple:',
-          '',
-          '1. Open the group',
-          '2. Click "Add Guest" in the Guests section',
-          '3. Enter their name',
-          '4. Click Add',
-          '',
-          'The guest can now be selected as a payer or participant in expenses.'
-        ]
-      },
-      {
-        question: 'What is guest claiming?',
-        answer: [
-          'Guest claiming lets someone convert a guest profile to a registered account:',
-          '',
-          '1. A guest (like "Bob\'s Friend") participates in several expenses',
-          '2. Later, that person registers for an account',
-          '3. They can "claim" the guest profile',
-          '4. All expenses transfer to their registered account',
-          '5. They\'re automatically added to the group',
-          '',
-          'This preserves all expense history while giving them full access to Splitwiser features.'
-        ]
-      },
-      {
-        question: 'What is member/guest management?',
-        answer: [
-          'Management lets you link members or guests together for combined balance viewing:',
-          '',
-          'Use case: You and your partner want to see your combined balance',
-          '',
-          '1. Go to the group',
-          '2. Click "Manage" next to the person',
-          '3. Select who manages them',
-          '4. Their balance now aggregates with the manager\'s balance',
-          '',
-          'Example: If Alice manages Bob, the balance view shows "Alice: $100 (Includes: Bob)"',
-          '',
-          'Note: Individual expenses still show separately - only the balance summary is combined.'
-        ]
-      },
-      {
-        question: 'Can I share a group with non-users?',
-        answer: [
-          'Yes! Enable public sharing for read-only group access:',
-          '',
-          '1. Open group settings',
-          '2. Toggle "Enable public sharing"',
-          '3. Share the generated link',
-          '',
-          'Anyone with the link can view:',
-          '• Group balances',
-          '• All expenses',
-          '• Expense details',
-          '',
-          'They cannot:',
-          '• Edit or delete anything',
-          '• Add expenses',
-          '• See member email addresses',
-          '',
-          'Perfect for sharing trip expenses with family or roommates who don\'t want to create accounts.'
-        ]
-      },
-      {
-        question: 'Can I customize group appearance?',
-        answer: 'Yes! When creating or editing a group, you can choose an emoji icon to help visually distinguish groups. You can also set a default currency for the group.'
-      }
-    ]
-  },
-  {
-    id: 'receipt-scanning',
-    title: 'Receipt Scanning (OCR)',
-    icon: '📸',
-    items: [
-      {
-        question: 'How does the two-phase receipt scanner work?',
-        answer: [
-          'Splitwiser uses an advanced two-phase OCR system for maximum accuracy:',
-          '',
-          'Phase 1: Interactive Region Definition',
-          '1. Upload or take a photo of your receipt',
-          '2. The AI automatically detects text regions (items on the receipt)',
-          '3. Adjust the bounding boxes if needed:',
-          '   • Drag boxes to move them',
-          '   • Resize from corners to adjust size',
-          '   • Click to delete unwanted regions',
-          '   • Double-click to add custom regions',
-          '4. Use pinch-to-zoom on mobile for precision',
-          '5. Click "Extract Items" when ready',
-          '',
-          'Phase 2: Item Review & Editing',
-          '1. Review the extracted items in split-view',
-          '2. Edit descriptions and prices as needed',
-          '3. Mark items as tax/tip',
-          '4. Choose split method for each item (Equal, Exact, Percentage, Shares)',
-          '5. Click on items to highlight their region on the receipt',
-          '6. Add to your expense when satisfied',
-          '',
-          'The system caches responses for 5 minutes to minimize API calls and costs.'
-        ]
-      },
-      {
-        question: 'What can I do with the bounding box editor?',
-        answer: [
-          'The interactive bounding box editor gives you full control:',
-          '',
-          'Desktop (Mouse):',
-          '• Click and drag to move boxes',
-          '• Drag corners to resize',
-          '• Click a box to delete it',
-          '• Double-click canvas to add new box',
-          '• Scroll to zoom in/out',
-          '',
-          'Mobile (Touch):',
-          '• Tap and drag to move boxes',
-          '• Pinch to zoom (zooms around pinch center)',
-          '• Two-finger drag to pan',
-          '• Tap a box to delete it',
-          '• Double-tap canvas to add new box',
-          '',
-          'All boxes are numbered and match the item list for easy reference.'
-        ]
-      },
-      {
-        question: 'Can I apply different split methods to different items?',
-        answer: [
-          'Yes! Each item can have its own split method:',
-          '',
-          'Example: Restaurant bill with friends',
-          '• Appetizer ($12) - Equal split among 3 people',
-          '• Main dishes ($40) - Exact amounts (Alice $20, Bob $15, Charlie $5)',
-          '• Drinks ($15) - Shares split (Alice 2 shares, Bob 1 share)',
-          '• Dessert ($10) - Percentage split (60% Alice, 40% Bob)',
-          '• Tax/Tip ($12) - Automatically distributed proportionally',
-          '',
-          'This flexibility ensures everyone pays exactly what they should based on what they ordered.'
-        ]
-      },
-      {
-        question: 'What if the OCR doesn\'t detect items correctly?',
-        answer: [
-          'The two-phase system gives you full control to fix any issues:',
-          '',
-          'Phase 1 fixes:',
-          '• Drag boxes to cover missed items',
-          '• Resize boxes to include complete item names/prices',
-          '• Delete false detections (headers, footers, etc.)',
-          '• Add new boxes for anything the AI missed',
-          '',
-          'Phase 2 fixes:',
-          '• Edit item descriptions and prices directly',
-          '• Delete incorrect items',
-          '• Add manual items if needed',
-          '',
-          'The system learns from the detected regions, so adjusting boxes in Phase 1 improves the extraction in Phase 2.'
-        ]
-      },
-      {
-        question: 'Does receipt scanning work offline?',
-        answer: [
-          'No, receipt scanning requires an internet connection because:',
-          '',
-          '• It uses Google Cloud Vision API for text detection',
-          '• The API processes the image on Google\'s servers',
-          '• Results are cached for 5 minutes to minimize API usage',
-          '',
-          'However, you can still:',
-          '• Create itemized expenses manually while offline',
-          '• Add items one by one',
-          '• Sync when you\'re back online',
-          '',
-          'The app will show a warning if you try to scan a receipt while offline.'
-        ]
-      }
-    ]
-  },
-  {
-    id: 'balances',
-    title: 'Balances & Settlement',
-    icon: '⚖️',
-    items: [
-      {
-        question: 'How are balances calculated?',
-        answer: [
-          'Balances use a simple principle:',
-          '',
-          '• Positive balance (green): You are owed money',
-          '• Negative balance (red): You owe money',
-          '• Zero balance: All settled up',
-          '',
-          'For each expense:',
-          '• The payer gets credited for the full amount',
-          '• Each participant gets debited for their share',
-          '',
-          'Example: Alice pays $30 for lunch, split 3 ways ($10 each):',
-          '• Alice: +$30 (paid) -$10 (her share) = +$20 balance',
-          '• Bob: -$10 balance',
-          '• Charlie: -$10 balance'
-        ]
-      },
-      {
-        question: 'What is debt simplification?',
-        answer: [
-          'Debt simplification reduces the number of transactions needed to settle a group:',
-          '',
-          'Example without simplification:',
-          '• Alice owes Bob $10',
-          '• Alice owes Charlie $10',
-          '• Bob owes Charlie $20',
-          '= 3 transactions totaling $40',
-          '',
-          'Example with simplification:',
-          '• Alice owes Charlie $20',
-          '• Bob owes Charlie $10',
-          '= 2 transactions totaling $30',
-          '',
-          'How to use:',
-          '1. Open a group with balances',
-          '2. Scroll to the Group Balances section',
-          '3. Click the "Simplify Debts" button',
-          '4. View the optimized payment plan',
-          '5. Copy to clipboard to share with group members',
-          '',
-          'The payment plan uses your group\'s default currency. For multi-currency groups, all balances are automatically converted using historical exchange rates to calculate the optimal transactions.'
-        ]
-      },
-      {
-        question: 'How do managed member balances work?',
-        answer: [
-          'When a member or guest is managed by someone:',
-          '',
-          '• Balance view: Shows combined total (e.g., "Alice: $50 (Includes: Bob)")',
-          '• Expense details: Still shows individual transactions',
-          '• Calculations: Each person\'s splits are tracked separately',
-          '',
-          'This is purely a display feature - it doesn\'t change how expenses are split or recorded.'
-        ]
-      },
-      {
-        question: 'Can I settle up without recording an expense?',
-        answer: [
-          'Yes! Use the "Settle Up" feature:',
-          '',
-          '1. Click "Settle up" button',
-          '2. Select who paid whom',
-          '3. Enter the amount and currency',
-          '4. Click Settle Up',
-          '',
-          'This records a payment (zero-split expense) that adjusts balances without splitting costs.'
-        ]
-      },
-      {
-        question: 'Someone paid me a different amount than the app suggested. What do I record?',
-        answer: [
-          'Record what actually happened. Under any suggested payment on Settle up (or a group\'s Simplified debts), tap "Different amount…" and type the figure that changed hands.',
-          '',
-          '• Less than suggested: the rest stays outstanding, and the same payment comes back smaller',
-          '• More than suggested: whoever overpaid is owed the extra back, and the group\'s plan works out who pays it',
-          '',
-          '"Mark as paid" still records the full suggested figure in one tap. The currency stays the group\'s, since that is the only currency a payment cancels the debt in exactly.'
-        ]
-      },
-      {
-        question: 'I paid someone the plan didn\'t tell me to pay. Can I record that?',
-        answer: [
-          'Yes. The suggested payments are the fewest transfers that clear the group, but any payment between two people in it counts.',
-          '',
-          '• On Settle up, tap "Record a payment to someone else…" under the list',
-          '• In a group\'s Simplified debts, tap "Someone else…" in the footer',
-          '',
-          'Pick who paid whom (guests included) and the amount. Balances move by exactly that much, and the suggested payments are worked out again around it.'
-        ]
-      }
-    ]
-  },
-  {
-    id: 'pwa',
-    title: 'Offline & Mobile Features',
-    icon: '📱',
-    items: [
-      {
-        question: 'Can I use Splitwiser offline?',
-        answer: [
-          'Yes! Splitwiser is a Progressive Web App (PWA) with offline support:',
-          '',
-          'Offline capabilities:',
-          '• View cached groups and balances',
-          '• Create and edit expenses (syncs when back online)',
-          '• Currency conversion using cached rates',
-          '• All data stored locally in your browser',
-          '',
-          'Requires internet:',
-          '• Receipt scanning (Google Cloud Vision API)',
-          '• Fetching new exchange rates',
-          '• Syncing with other group members'
-        ]
-      },
-      {
-        question: 'Can I install Splitwiser as an app?',
-        answer: [
-          'Yes! Install Splitwiser on your device:',
-          '',
-          'iOS (iPhone/iPad):',
-          '1. Open in Safari',
-          '2. Tap the Share button',
-          '3. Select "Add to Home Screen"',
-          '',
-          'Android:',
-          '1. Open in Chrome',
-          '2. Tap the menu (3 dots)',
-          '3. Select "Install app" or "Add to Home screen"',
-          '',
-          'Desktop (Chrome/Edge):',
-          '1. Look for the install icon in the address bar',
-          '2. Click "Install"',
-          '',
-          'The app will launch like a native app without browser chrome.'
-        ]
-      },
-      {
-        question: 'How does sync work?',
-        answer: [
-          'Splitwiser automatically syncs your data:',
-          '',
-          '• Online: All changes save immediately to the server',
-          '• Offline: Changes queue locally and sync when connection restores',
-          '• Sync status: Shows in the status bar at the bottom',
-          '',
-          'If you make changes offline, they\'ll automatically sync when you\'re back online. A sync indicator shows pending operations.'
-        ]
-      },
-      {
-        question: 'Is there a mobile app?',
-        answer: [
-          'Splitwiser is a web app optimized for mobile:',
-          '',
-          '• Responsive design works on all screen sizes',
-          '• Touch-friendly buttons and gestures',
-          '• Install as PWA for app-like experience',
-          '• Works on iOS, Android, and desktop',
-          '• No app store download needed',
-          '',
-          'Features like Web Share API integrate with your device\'s native sharing.'
-        ]
-      }
-    ]
-  },
-  {
-    id: 'account',
-    title: 'Account & Security',
-    icon: '🔒',
-    items: [
-      {
-        question: 'How does authentication work?',
-        answer: [
-          'Splitwiser uses secure token-based authentication:',
-          '',
-          '• Access tokens: Short-lived (30 minutes), used for API requests',
-          '• Refresh tokens: Long-lived (30 days), used to get new access tokens',
-          '• Automatic refresh: Seamlessly renews your session',
-          '• Secure storage: Tokens stored hashed in the database',
-          '',
-          'When you log out, your refresh token is revoked server-side to prevent reuse.'
-        ]
-      },
-      {
-        question: 'Is my data secure?',
-        answer: [
-          'Yes! Splitwiser implements several security measures:',
-          '',
-          '• Passwords hashed with bcrypt (never stored in plain text)',
-          '• JWT tokens for authentication',
-          '• Refresh tokens stored as SHA-256 hashes',
-          '• HTTPS encryption for all data in transit',
-          '• Server-side validation on all requests',
-          '',
-          'Your financial data is stored securely and only accessible to you and your group members.'
-        ]
-      },
-      {
-        question: 'How do I reset or change my password?',
-        answer: [
-          'Splitwiser supports both password reset and password change:',
-          '',
-          'Forgot Password (Not logged in):',
-          '1. Click "Forgot password?" on the login page',
-          '2. Enter your email address',
-          '3. Check your email for a reset link (expires in 1 hour)',
-          '4. Click the link and enter your new password',
-          '',
-          'Change Password (Logged in):',
-          '1. Go to your account settings',
-          '2. Click "Change Password"',
-          '3. Enter your current password and new password',
-          '4. You\'ll be logged out of all other devices for security',
-          '',
-          'Note: Password reset emails are sent via Brevo. If you don\'t receive an email, check your spam folder.'
-        ]
-      },
-      {
-        question: 'Can I change my email address?',
-        answer: [
-          'Yes! You can update your email address:',
-          '',
-          '1. Go to your account settings',
-          '2. Click "Change Email"',
-          '3. Enter your new email address',
-          '4. Check your new email for a verification link (expires in 24 hours)',
-          '5. Click the link to complete the change',
-          '',
-          'Security features:',
-          '• Verification required before the change takes effect',
-          '• Your old email receives a security notification',
-          '• You\'ll be logged out and need to log in with your new email'
-        ]
-      },
-      {
-        question: 'Will I get email notifications?',
-        answer: [
-          'Splitwiser sends transactional emails for important events:',
-          '',
-          '• Password reset requests (with secure reset links)',
-          '• Password changed confirmations (security alerts)',
-          '• Email verification (when changing your email)',
-          '• Email change notifications (sent to old email)',
-          '• Friend request notifications',
-          '',
-          'All emails include professional templates and are sent via Brevo for reliable delivery.',
-          '',
-          'Note: Email notifications are optional. If not configured by the administrator, you won\'t receive emails but all features still work normally.'
-        ]
-      }
-    ]
-  },
-  {
-    id: 'tips',
-    title: 'Tips & Best Practices',
-    icon: '💡',
-    items: [
-      {
-        question: 'What\'s the best way to organize expenses?',
-        answer: [
-          'Here are some recommended practices:',
-          '',
-          '• Use groups for different contexts (trips, roommates, projects)',
-          '• Set appropriate default currencies for each group',
-          '• Add descriptive expense names and notes',
-          '• Use expense icons (emojis) to visually categorize',
-          '• Scan receipts for itemized expenses (restaurants, shopping)',
-          '• Settle up regularly to keep balances current',
-          '• Use guest accounts for one-time participants'
-        ]
-      },
-      {
-        question: 'How should I handle multi-currency trips?',
-        answer: [
-          'For international trips:',
-          '',
-          '1. Create a group with a default currency (e.g., USD)',
-          '2. Each person records expenses in the currency they actually paid',
-          '3. Historical rates are cached automatically',
-          '4. Use "Show in [currency]" to view total balances in one currency',
-          '5. Click "Simplify Debts" at the end to get an optimal payment plan',
-          '',
-          'This preserves accurate records while making settlement simple. The debt simplification converts everything to your group\'s default currency and shows you the minimum number of transactions needed.'
-        ]
-      },
-      {
-        question: 'Can I use Splitwiser for business expenses?',
-        answer: [
-          'Yes, with some considerations:',
-          '',
-          'Good for:',
-          '• Small team project expenses',
-          '• Conference/travel cost splitting',
-          '• Shared office supply purchases',
-          '',
-          'Not ideal for:',
-          '• Formal accounting/bookkeeping',
-          '• Tax reporting (no invoice management)',
-          '• Large-scale corporate expense management',
-          '',
-          'For business use, keep receipts separate for your records and use notes to add context.'
-        ]
-      },
-      {
-        question: 'How do I handle someone who hasn\'t signed up yet?',
-        answer: [
-          'Use the guest feature:',
-          '',
-          '1. Add them as a guest by name',
-          '2. Include them in expenses as normal',
-          '3. When they\'re ready, they can register and claim their guest profile',
-          '4. All their expense history transfers to their account',
-          '',
-          'This lets you start tracking expenses immediately without waiting for everyone to create accounts.'
-        ]
-      }
-    ]
-  },
-  {
-    id: 'dark-mode',
-    title: 'Appearance',
-    icon: '🌓',
-    items: [
-      {
-        question: 'How do I enable dark mode?',
-        answer: [
-          'Toggle dark mode using the sun/moon icon in the sidebar footer:',
-          '',
-          '• Moon icon (light mode): Click to switch to dark mode',
-          '• Sun icon (dark mode): Click to switch to light mode',
-          '',
-          'Your preference is saved automatically and persists across sessions.'
-        ]
-      },
-      {
-        question: 'Does dark mode work on mobile?',
-        answer: 'Yes! Dark mode works on all devices and is fully integrated with the PWA. The app theme color updates to match your preference, providing a seamless experience.'
-      }
-    ]
-  }
+    {
+        id: 'start',
+        title: 'Getting started',
+        icon: '👋',
+        items: [
+            {
+                question: 'How do I start splitting expenses?',
+                answer: [
+                    '1. Open Groups and tap "New group". Give it a name and a currency.',
+                    '2. Open the group and add people: "Add" for someone with a Splitwiser account, "Guest" for someone without one. On a phone, both are under People.',
+                    '3. Add an expense, choose who paid and who shares it.',
+                    '',
+                    'Splitwiser keeps track of who owes whom from there.',
+                ],
+            },
+            {
+                question: 'Do I need a group?',
+                answer: [
+                    'No. Leave the group as "No group" when you add an expense to split it directly with friends, or with guests you name on the spot.',
+                    '',
+                    'Those expenses are listed under "Group-less expenses" at the bottom of Groups. The ones you share with a friend also appear on that friend\'s page under People.',
+                ],
+            },
+            {
+                question: 'How do I add a friend?',
+                answer: [
+                    'Open People, tap "Add someone" and enter their email. They need a Splitwiser account already.',
+                    '',
+                    'If you share a group with them, you can also tap their name in the group and choose "Send a friend request". Requests waiting for you are in Account settings.',
+                ],
+            },
+        ],
+    },
+    {
+        id: 'expenses',
+        title: 'Adding expenses',
+        icon: '💰',
+        items: [
+            {
+                question: 'What are the ways to split an expense?',
+                answer: [
+                    '• Equal: everyone selected pays the same',
+                    '• Exact: you type each person\'s amount',
+                    '• Percent: you type each person\'s percentage, adding up to 100%',
+                    '• Shares: you give each person a number of shares, such as 2 for a couple and 1 for a single person',
+                    '• By item: you say who had each line of the bill',
+                ],
+            },
+            {
+                question: 'How does splitting by item work?',
+                answer: [
+                    '1. Choose "By item", or scan a receipt to fill the lines in for you.',
+                    '2. Tap the people who had each item. When several people share one, you can split that item equally, by exact amounts, by percentage or by shares.',
+                    '3. Enter the tax and tip. They are divided in proportion to what each person ordered.',
+                    '',
+                    'Example: Alice\'s food is $15, Bob\'s is $10, and tax and tip come to $5. Alice pays $3 of it and Bob pays $2, so Alice\'s share is $18 and Bob\'s is $12.',
+                ],
+            },
+            {
+                question: 'How do I record a refund or a returned deposit?',
+                answer: [
+                    'Use "Money received". It is in the phone\'s + menu, and at the top of the New expense form.',
+                    '',
+                    'Choose who received the money and who has a share of it. The person holding it then owes the others their shares. It doesn\'t count as spending.',
+                ],
+            },
+            {
+                question: 'Who can edit or delete an expense?',
+                answer: [
+                    'Anyone in the group can edit or delete any of its expenses. An expense with no group can only be changed by the person who added it.',
+                    '',
+                    'Everyone\'s balances update straight away. Deleting can\'t be undone, and Splitwiser doesn\'t keep a history of changes.',
+                ],
+            },
+            {
+                question: 'Can I add notes?',
+                answer: 'Yes. Every expense has a Notes field, and everyone who can open the expense can read it.',
+            },
+        ],
+    },
+    {
+        id: 'receipts',
+        title: 'Scanning receipts',
+        icon: '🧾',
+        items: [
+            {
+                question: 'How do I scan a receipt?',
+                answer: [
+                    '1. In the New expense form, tap "Scan".',
+                    '2. Take a photo, choose an image or PDF from your library, or paste a picture.',
+                    '3. Tap "Read". Splitwiser reads the items, tax, tip and total in one go.',
+                    '4. Check the lines, then tap "Next — who had what" and say who had each item.',
+                    '',
+                    'The receipt is saved with the expense, so you can open it again later.',
+                ],
+            },
+            {
+                question: 'What if the scan gets something wrong?',
+                answer: [
+                    'Tap any line to change its name or price, or to delete it. Tax and tip can be changed too.',
+                    '',
+                    'If the lines don\'t add up to the printed total, Splitwiser tells you the difference. When the lines come up short, you can add the difference as an item in one tap.',
+                    '',
+                    'You can also add a missing item after the scan, with "Add item" in the expense form.',
+                ],
+            },
+            {
+                question: 'What kinds of receipt can I use?',
+                answer: [
+                    'JPEG, PNG and WebP images, and PDFs of up to 10 pages, no larger than 10 MB. All the pages of a PDF are read as one receipt.',
+                    '',
+                    'Scanning a second time replaces the lines from the first scan. If a photo misses part of a long receipt, add the missing items by hand.',
+                ],
+            },
+            {
+                question: 'Where does my receipt go?',
+                answer: 'To read it, Splitwiser sends the receipt to an outside AI service (OpenAI or Google, depending on how this server is set up). Scanning needs an internet connection.',
+            },
+        ],
+    },
+    {
+        id: 'tabs',
+        title: 'Splitting a bill at the table',
+        icon: '🍽️',
+        items: [
+            {
+                question: 'What is a tab?',
+                answer: [
+                    'A tab is a one-off bill that people claim their own items from, using a link. Nobody needs an account and there is no group to set up.',
+                    '',
+                    '1. On a phone, tap + and then "Split a bill at the table". On a computer, use "Split a bill" on the Overview page.',
+                    '2. Scan the receipt, name the place and set the tip.',
+                    '3. Share the link or show the QR code. Each person enters their name and taps what they had.',
+                    '4. Tap "Close the tab" when everyone is done.',
+                ],
+            },
+            {
+                question: 'What if someone doesn\'t have their phone?',
+                answer: 'On a phone, open the tab, tap "Get picks" and choose "Pass the phone round". Each person claims their items on yours.',
+            },
+            {
+                question: 'What happens to items nobody claims?',
+                answer: 'They are shared equally between everyone at the table when the tab closes. Tax and tip are divided in proportion to what each person\'s items come to.',
+            },
+            {
+                question: 'What if someone else paid the bill?',
+                answer: [
+                    'Set who paid from the "Who owes what" view on a phone, or when you close the tab.',
+                    '',
+                    'If that person isn\'t on Splitwiser, everyone settles with them directly and no balances change. You can add their Venmo username and tick people off as they pay.',
+                ],
+            },
+            {
+                question: 'Where does a tab go after it closes?',
+                answer: [
+                    'It becomes one expense with no group, shared with everyone who claimed while signed in. People without an account are listed on it as guests.',
+                    '',
+                    'Closed tabs stay under "Past tabs" in Activity. The link stops working 7 days after the tab was opened.',
+                ],
+            },
+        ],
+    },
+    {
+        id: 'groups',
+        title: 'Groups and people',
+        icon: '👥',
+        items: [
+            {
+                question: 'What\'s the difference between a member and a guest?',
+                answer: [
+                    'A member has a Splitwiser account and can open the group, add expenses and settle up.',
+                    '',
+                    'A guest is only a name. You can include guests in expenses and record payments for them, but they can\'t sign in.',
+                ],
+            },
+            {
+                question: 'A guest has signed up. How do they keep their history?',
+                answer: [
+                    '• If they are already in the group, they tap the guest\'s name there and choose "Claim this guest as me".',
+                    '• If they are not in the group yet, send them the group\'s share link. Under People, they tap their name and create an account.',
+                    '',
+                    'If they joined as themselves and the group now has two of them, the person who created the group can tap the guest and use "Merge into an account". Merging can\'t be undone.',
+                ],
+            },
+            {
+                question: 'Can a couple settle up as one?',
+                answer: [
+                    'Yes. Tap one person\'s name in the group and, under Balance, choose who settles up for them. Their balance is added to that person\'s.',
+                    '',
+                    'Each of them still appears separately on expenses. "Give them their own balance" reverses it.',
+                ],
+            },
+            {
+                question: 'Can I share a group with people who aren\'t in it?',
+                answer: [
+                    'Yes. Tap Share in the group to get a link. Anyone with the link can see the group\'s expenses, balances and people without signing in, but can\'t change anything.',
+                    '',
+                    'Anyone who is signed in can also use the link to join the group, so only send it to people you trust. The app has no way to switch a link off yet.',
+                ],
+            },
+            {
+                question: 'How do I change a group\'s name, icon or currency?',
+                answer: 'On a phone, open the group and tap the three dots at the top. This isn\'t available on a computer yet. Only the person who created the group can save changes.',
+            },
+            {
+                question: 'How do I see what a group has spent?',
+                answer: [
+                    'Open Spending in the group. It shows the group\'s total, each person\'s share and how spending changes over time. Payments and money received are left out.',
+                    '',
+                    'Spending is what each person used, not what they owe. For that, look at Balances.',
+                ],
+            },
+            {
+                question: 'How do I remove someone?',
+                answer: [
+                    'Tap their name in the group and choose to remove them. Only the person who created the group can remove another member. Anyone in the group can remove a guest.',
+                    '',
+                    'A guest who is on any expense or payment can\'t be removed, because that would change everyone\'s balances. Take them off those first or, if they have an account now, claim or merge the guest instead.',
+                ],
+            },
+        ],
+    },
+    {
+        id: 'balances',
+        title: 'Balances and settling up',
+        icon: '⚖️',
+        items: [
+            {
+                question: 'How are balances worked out?',
+                answer: [
+                    'Whoever pays is owed everyone else\'s share. A positive balance means you\'re owed money, and a negative one means you owe.',
+                    '',
+                    'Example: Alice pays $30 for lunch, split three ways. Alice is owed $20, and Bob and Charlie owe $10 each.',
+                ],
+            },
+            {
+                question: 'How do I settle up?',
+                answer: [
+                    '1. Tap "Settle up" on the Overview page, in the phone\'s + menu, or inside a group.',
+                    '2. You\'ll see the fewest payments that clear everything.',
+                    '3. Pay the person however you like, then tap "Mark as paid".',
+                    '',
+                    'Splitwiser records payments but never moves money itself.',
+                ],
+            },
+            {
+                question: 'Can I pay with Venmo?',
+                answer: [
+                    'Yes, for debts in US dollars. If the other person has added a Venmo username, a Venmo button appears with the amount filled in. Add yours in Account settings so people can pay you.',
+                    '',
+                    'Splitwiser can\'t tell whether a Venmo payment went through, so you still need to tap "Mark as paid".',
+                ],
+            },
+            {
+                question: 'What if the amount paid was different?',
+                answer: [
+                    'Tap "Different amount…" under the suggested payment and enter what was really paid.',
+                    '',
+                    '• If it was less, the rest stays outstanding.',
+                    '• If it was more, the person who overpaid is owed the extra.',
+                ],
+            },
+            {
+                question: 'What if I paid someone the app didn\'t suggest?',
+                answer: [
+                    'On the Settle up page, tap "Record a payment to someone else…". Inside a group, tap "Someone else…" in the list of payments.',
+                    '',
+                    'Choose who paid whom and the amount. Guests can be included. The suggested payments are then worked out again.',
+                ],
+            },
+            {
+                question: 'Can I check how the balances were calculated?',
+                answer: 'Yes. Under a group\'s Balances, tap "Export balance sheet (CSV)". The spreadsheet shows every expense, split and conversion behind the figures. You need to be online.',
+            },
+        ],
+    },
+    {
+        id: 'currency',
+        title: 'Currencies',
+        icon: '💱',
+        items: [
+            {
+                question: 'Which currencies can I use?',
+                answer: [
+                    ...CURRENCIES.map(({ code }) => formatCurrencyDisplay(code)),
+                    '',
+                    'The currencies you used most recently are listed first when you add an expense.',
+                ],
+            },
+            {
+                question: 'How are currencies converted?',
+                answer: [
+                    'Each expense saves the exchange rate for its own date, so later changes in that rate don\'t alter what an old expense was worth in US dollars. If you change the expense\'s date or currency, the rate is looked up again.',
+                    '',
+                    'Balances in other currencies are converted through US dollars, so treat them as close estimates. Rates come from Frankfurter, which uses European Central Bank data. If it can\'t be reached, Splitwiser uses approximate built-in rates.',
+                ],
+            },
+            {
+                question: 'How do I see balances in one currency?',
+                answer: [
+                    'In a group, switch Balances between the group\'s currency and "By currency", which lists each one separately.',
+                    '',
+                    'Totals on the Overview page use your default currency, which you can change in Account settings.',
+                ],
+            },
+            {
+                question: 'What\'s the best way to handle a trip abroad?',
+                answer: 'Set the group\'s currency to the one you want to settle in, then add each expense in the currency you actually paid. Splitwiser converts everything when you settle up.',
+            },
+        ],
+    },
+    {
+        id: 'offline',
+        title: 'Phones and offline use',
+        icon: '📱',
+        items: [
+            {
+                question: 'Can I install Splitwiser on my phone?',
+                answer: [
+                    'Yes. It installs from your browser, with no app store.',
+                    '',
+                    '• iPhone or iPad: open Splitwiser in Safari, tap Share, then "Add to Home Screen"',
+                    '• Android: open it in Chrome, tap the menu, then "Install app" or "Add to Home screen"',
+                    '• Computer: in Chrome or Edge, click the install icon in the address bar',
+                ],
+            },
+            {
+                question: 'What works without a connection?',
+                answer: [
+                    'You can add expenses and create groups, and look at groups and balances you opened recently. An expense added offline shows up in lists and balances once it has been sent.',
+                    '',
+                    'Wait until you\'re online to edit or delete expenses, scan receipts, use tabs, record payments or export a balance sheet.',
+                ],
+            },
+            {
+                question: 'When are my offline changes sent?',
+                answer: [
+                    'Automatically, once you\'re connected and Splitwiser is open. A bar at the bottom of the screen shows how many changes are waiting.',
+                    '',
+                    'If a change couldn\'t be saved, the bar offers "Try again" and "Discard". If the connection dropped while an expense was being sent, check that it wasn\'t added twice.',
+                ],
+            },
+            {
+                question: 'How do I refresh what I\'m looking at?',
+                answer: 'On a phone, pull down from the top of the screen.',
+            },
+        ],
+    },
+    {
+        id: 'account',
+        title: 'Your account',
+        icon: '🔒',
+        items: [
+            {
+                question: 'How do I change my password?',
+                answer: [
+                    'Open Account settings and use the Password section. Your other devices will need to sign in again.',
+                    '',
+                    'If you\'ve forgotten it, choose "Forgot password?" on the sign-in page. The link we email you works for 1 hour. This is also how to set a password if you\'ve only ever signed in with Google.',
+                ],
+            },
+            {
+                question: 'How do I change my email address?',
+                answer: [
+                    'Edit it in Account settings and save. We send a link to the new address, and the change happens when you open it. The link works for 24 hours.',
+                    '',
+                    'Your old address gets a message saying the email was changed.',
+                ],
+            },
+            {
+                question: 'Will Splitwiser email me about new expenses?',
+                answer: 'No. It only emails you about friend requests and about changes to your password or email address. Check Activity to see new expenses.',
+            },
+            {
+                question: 'Who can see my information?',
+                answer: [
+                    '• Members of a group can see all of its expenses and balances, and each other\'s email addresses.',
+                    '• Friends and people in your groups can see your Venmo username, if you\'ve added one. So can anyone with the link to a tab where you paid the bill.',
+                    '• Anyone with a group\'s share link can see that group\'s expenses, balances and people\'s names, but not email addresses.',
+                ],
+            },
+            {
+                question: 'How do I switch to dark mode?',
+                answer: 'On a computer, click the sun or moon at the bottom of the sidebar. On a phone, tap your picture on the Home page and choose "Switch to dark". Splitwiser follows your device\'s setting until you choose.',
+            },
+        ],
+    },
 ];
