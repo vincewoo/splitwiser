@@ -237,7 +237,7 @@ export const FAQ_SECTIONS: FAQSection[] = [
                 answer: [
                     'Tap their name in the group and choose to remove them. Only the person who created the group can remove another member. Anyone in the group can remove a guest.',
                     '',
-                    'Take care with guests: removing one also deletes the expenses they paid for and their share of any others, which changes everyone\'s balances. If they have an account now, claim or merge the guest instead.',
+                    'A guest who is on any expense or payment can\'t be removed, because that would change everyone\'s balances. Take them off those first or, if they have an account now, claim or merge the guest instead.',
                 ],
             },
         ],
