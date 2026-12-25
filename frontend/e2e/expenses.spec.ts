@@ -1,8 +1,11 @@
 import type { Page } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
 import { addEqualExpense, createGroup, createUser, getGroupExpenses, getShares } from './support/api';
 import { isMobileLayout, openAddExpense, pickSegment, saveEqualExpense, showGroupSection } from './support/app';
 import { API_URL } from './support/env';
 import { expect, test } from './support/fixtures';
+
+const RECEIPT = fileURLToPath(new URL('./fixtures/receipt.png', import.meta.url));
 
 /**
  * Press Edit or Delete on an expense in the group feed. On a phone the row
@@ -181,6 +184,32 @@ test.describe('Expenses', () => {
         // $10 and $30, plus a quarter and three quarters of the $4 tax.
         expect(await getShares(me, group.id, 'Bistro')).toEqual({ 'Ezra Items': 1100, Carol: 3300 });
         await expectBalances(page, [/\+\$33\.00/, /−\$33\.00/]);
+    });
+
+    test('scanning again adds to the itemized bill instead of replacing it', async ({ page, signIn, usable }) => {
+        const me = await createUser('Ezra Items');
+        const group = await createGroup(me, 'Dinner Club');
+        await signIn(me, `/groups/${group.id}`);
+        const dialog = await openAddExpense(page);
+
+        const scanner = page.getByRole('dialog', { name: 'Scan a receipt' });
+        const read = async () => {
+            const chooser = page.waitForEvent('filechooser');
+            await scanner.getByRole('button', { name: 'Choose an image or PDF from your library' }).click();
+            await (await chooser).setFiles(RECEIPT);
+            await scanner.getByRole('button', { name: 'Read this receipt' }).click();
+            await scanner.getByRole('button', { name: 'Next — who had what' }).click();
+        };
+
+        await dialog.getByRole('button', { name: 'Scan a receipt' }).click();
+        await read();
+        await expect(dialog.getByRole('button', { name: 'Remove item' })).toHaveCount(3);
+
+        await dialog.getByRole('button', { name: '+ Scan' }).click();
+        await expect(scanner.getByRole('radio', { name: 'Add to the 3 items' })).toBeChecked();
+        await usable();
+        await read();
+        await expect(dialog.getByRole('button', { name: 'Remove item' })).toHaveCount(6);
     });
 
     test('money received is owed to the others, not by them', async ({ page, signIn, usable }) => {
