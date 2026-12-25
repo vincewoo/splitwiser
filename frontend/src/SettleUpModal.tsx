@@ -52,7 +52,10 @@ const SettleUpModal: React.FC<SettleUpModalProps> = ({
             setAmount('');
             setCurrency('USD');
         }
-    }, [isOpen, preselectedFriendId, friends]);
+        // Not on `friends`: a refresh replaces the array, and must not clear a
+        // half-filled payment.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isOpen, preselectedFriendId]);
 
     const dialogRef = useModalDialog<HTMLDivElement>(onClose);
 

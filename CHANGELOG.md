@@ -62,6 +62,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Offline changes no longer get lost**: reconnecting after the sign-in had
   expired, or closing the app mid-sync, could drop an expense without a word.
   Both now recover, and a change that really can't be saved says so.
+- **An expense added offline shows up once you reconnect**, on the screen that
+  is already open. A refresh in the background also no longer resets a payment
+  or group you are partway through editing.
 - **Google sign-in shuts out an unverified password**: somebody who registered
   your address first no longer keeps access once you sign in with Google. If
   you had set that password yourself, use *Forgot password* to choose a new one.

@@ -4,10 +4,12 @@ import React, {
     useContext,
     useEffect,
     useMemo,
+    useRef,
     useState,
 } from 'react';
 import { friendsApi, groupsApi, balancesApi } from '../services/api';
 import { useAuth } from '../AuthContext';
+import { useSync } from './SyncContext';
 import type { Friend } from '../types/friend';
 import type { Group } from '../types/group';
 import type { Balance } from '../types/balance';
@@ -64,6 +66,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
     children,
 }) => {
     const { user } = useAuth();
+    const { lastSync } = useSync();
     const [friends, setFriends] = useState<Friend[]>([]);
     const [groups, setGroups] = useState<Group[]>([]);
     const [balances, setBalances] = useState<Balance[]>([]);
@@ -132,6 +135,15 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         setRefreshGeneration((n) => n + 1);
         await fetchAll();
     }, [fetchAll]);
+
+    // A finished sync has just sent changes made offline, and nothing on screen
+    // was fetched with them in it.
+    const shownSync = useRef(lastSync);
+    useEffect(() => {
+        if (lastSync === shownSync.current) return;
+        shownSync.current = lastSync;
+        refreshAll();
+    }, [lastSync, refreshAll]);
 
     useEffect(() => {
         if (!user) return;

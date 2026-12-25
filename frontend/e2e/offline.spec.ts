@@ -1,6 +1,6 @@
 import { createGroup, createUser, deleteGroup, getGroupExpenses } from './support/api';
 import { openAddExpense, saveEqualExpense } from './support/app';
-import { expect, knownIssue, test } from './support/fixtures';
+import { expect, test } from './support/fixtures';
 
 test.describe('Working offline', () => {
     test('an expense added offline is saved on reconnecting, even if the sign-in expired meanwhile', async ({ page, context, signIn, pageHealth, usable }) => {
@@ -29,8 +29,7 @@ test.describe('Working offline', () => {
         expect(saved.map(e => [e.description, e.amount])).toEqual([['Firewood', 3000]]);
     });
 
-    test('a synced expense appears on the screen that is open @known-issue', async ({ page, context, signIn, pageHealth }) => {
-        knownIssue('After reconnecting, an expense added offline is saved, but the open screen does not show it until you leave and come back.');
+    test('a synced expense appears on the screen that is open', async ({ page, context, signIn, pageHealth }) => {
         pageHealth.allowConsoleError(/ERR_INTERNET_DISCONNECTED|Failed to fetch/);
         const me = await createUser('Olga Waiting');
         const carol = await createUser('Carol');

@@ -35,7 +35,10 @@ const EditGroupModal: React.FC<EditGroupModalProps> = ({ isOpen, onClose, group,
         setCurrency(group.default_currency || 'USD');
         setSelectedIcon(group.icon || null);
         setError(null);
-    }, [group, isOpen]);
+        // Not on `group` itself: a refresh hands over a new object for the same
+        // group, and must not undo what is being typed.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [group.id, isOpen]);
 
     const dialogRef = useModalDialog<HTMLDivElement>(() => {
         if (!isSubmitting) onClose();
