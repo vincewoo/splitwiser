@@ -1,4 +1,4 @@
-import { createUser } from './support/api';
+import { createUser, getResetPath } from './support/api';
 import { expect, test } from './support/fixtures';
 
 test.describe('Signing up and in', () => {
@@ -58,5 +58,36 @@ test.describe('Signing up and in', () => {
         // Back button / a bookmarked deep link must not reopen the app.
         await page.goto('/activity');
         await expect(page).toHaveURL(/\/login$/);
+    });
+
+    test('a forgotten password can be reset from the emailed link, once', async ({ page, pageHealth, usable }) => {
+        const user = await createUser('Rita Reset');
+        await page.goto('/login');
+        await page.getByRole('link', { name: /forgot/i }).click();
+        await page.getByLabel('Email address').fill(user.email);
+        await page.getByRole('button', { name: 'Send reset link' }).click();
+        await expect(page.getByRole('button', { name: 'Back to login' })).toBeVisible();
+        await usable();
+
+        const link = await getResetPath(user.email);
+        const setPassword = async (password: string) => {
+            await page.goto(link);
+            await page.getByLabel('New password', { exact: true }).fill(password);
+            await page.getByLabel('Confirm new password').fill(password);
+            await page.getByRole('button', { name: 'Reset password' }).click();
+        };
+        await setPassword('a-new-password-1');
+        await expect(page.getByText('Password reset successfully')).toBeVisible();
+
+        await page.goto('/login');
+        await page.getByLabel('Email address').fill(user.email);
+        await page.getByLabel('Password', { exact: true }).fill('a-new-password-1');
+        await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+        await expect(page).toHaveURL('/');
+
+        // The link is spent: whoever finds that email later gets nowhere.
+        pageHealth.allowConsoleError(/400/);
+        await setPassword('somebody-elses-1');
+        await expect(page.getByText(/already been used/)).toBeVisible();
     });
 });

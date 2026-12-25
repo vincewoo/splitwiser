@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
-import { addEqualExpense, createGroup, createUser } from './support/api';
-import { isMobileLayout, openAddExpense, saveEqualExpense, showGroupSection } from './support/app';
+import { addEqualExpense, createGroup, createUser, getGroupExpenses, getShares } from './support/api';
+import { isMobileLayout, openAddExpense, pickSegment, saveEqualExpense, showGroupSection } from './support/app';
 import { API_URL } from './support/env';
 import { expect, test } from './support/fixtures';
 
@@ -129,5 +129,81 @@ test.describe('Expenses', () => {
         await confirm.getByRole('button', { name: 'Cancel' }).click();
         await expect(page.getByRole('dialog')).toHaveCount(0);
         await expect(page.getByRole('button', { name: /Lamp/ }).first()).toBeVisible();
+    });
+
+    test('a percentage split charges each person their part', async ({ page, signIn, usable }) => {
+        const me = await createUser('Ezra Percent');
+        const carol = await createUser('Carol');
+        const group = await createGroup(me, 'Flat', { members: [carol] });
+        await signIn(me, `/groups/${group.id}`);
+
+        const dialog = await openAddExpense(page);
+        await dialog.getByRole('textbox', { name: 'Amount' }).fill('200');
+        await dialog.getByRole('textbox', { name: 'Description:' }).fill('Rent');
+        await dialog.getByRole('button', { name: 'Carol', exact: true }).click();
+        await dialog.getByRole('radio', { name: 'Percent' }).click();
+        await dialog.getByRole('textbox', { name: 'You %' }).fill('25');
+        await dialog.getByRole('textbox', { name: 'Carol %' }).fill('75');
+        await usable();
+        await dialog.getByRole('button', { name: 'Save' }).click();
+        await expect(dialog).toBeHidden();
+
+        await expectBalances(page, [/\+\$150\.00/, /−\$150\.00/]);
+        expect(await getShares(me, group.id, 'Rent')).toEqual({ 'Ezra Percent': 5000, Carol: 15000 });
+    });
+
+    test('an itemized bill charges each person for their items and their part of the tax', async ({ page, signIn, usable }) => {
+        const me = await createUser('Ezra Items');
+        const carol = await createUser('Carol');
+        const group = await createGroup(me, 'Dinner Club', { members: [carol] });
+        await signIn(me, `/groups/${group.id}`);
+
+        const dialog = await openAddExpense(page);
+        await dialog.getByRole('textbox', { name: 'Description:' }).fill('Bistro');
+        await dialog.getByRole('button', { name: 'Carol', exact: true }).click();
+        await dialog.getByRole('radio', { name: 'By item' }).click();
+        for (const [item, price] of [['Soup', '10'], ['Steak', '30']]) {
+            await dialog.getByRole('button', { name: '+ Add' }).click();
+            const adder = page.getByRole('dialog', { name: 'Add item' });
+            await adder.getByLabel('Item description').fill(item);
+            await adder.getByLabel('Price').fill(price);
+            await adder.getByRole('button', { name: 'Add item' }).click();
+            await expect(adder).toBeHidden();
+        }
+        // Each item has its own row of people, below the row for the whole bill.
+        await dialog.getByRole('button', { name: 'You', exact: true }).nth(1).click();
+        await dialog.getByRole('button', { name: 'Carol', exact: true }).nth(2).click();
+        await dialog.getByRole('textbox', { name: 'Tax' }).fill('4');
+        await usable();
+        await dialog.getByRole('button', { name: 'Save' }).click();
+        await expect(dialog).toBeHidden();
+
+        // $10 and $30, plus a quarter and three quarters of the $4 tax.
+        expect(await getShares(me, group.id, 'Bistro')).toEqual({ 'Ezra Items': 1100, Carol: 3300 });
+        await expectBalances(page, [/\+\$33\.00/, /−\$33\.00/]);
+    });
+
+    test('money received is owed to the others, not by them', async ({ page, signIn, usable }) => {
+        const me = await createUser('Ezra Income');
+        const carol = await createUser('Carol');
+        const group = await createGroup(me, 'Flat', { members: [carol] });
+        await signIn(me, `/groups/${group.id}`);
+
+        await openAddExpense(page);
+        await pickSegment(page.getByRole('radiogroup', { name: 'Entry type' }), 'Money received');
+        const dialog = page.getByRole('dialog', { name: 'Money received' });
+        await usable();
+        await saveEqualExpense(dialog, { description: 'Deposit back', amount: '100', with: ['Carol'] });
+
+        const [saved] = await getGroupExpenses(me, group.id);
+        expect(saved.kind).toBe('income');
+        // I hold the whole $100, so I owe Carol her half.
+        await showGroupSection(page, 'Balances');
+        await expect(page.getByText(/−\$50\.00/).first()).toBeVisible();
+        const balances = await page.request.get(`${API_URL}/groups/${group.id}/balances`, {
+            headers: { authorization: `Bearer ${me.accessToken}` },
+        });
+        const mine = (await balances.json()).find((b: { user_id: number }) => b.user_id === me.id);
+        expect(mine.amount).toBe(-5000);
     });
 });

@@ -238,10 +238,9 @@ Three ignores are framework requirements rather than style preferences, most
 importantly `E711`/`E712`: SQLAlchemy compiles `== None` / `== False` into
 SQL, and rewriting them to `is None` / `is False` silently breaks the query.
 
-`pip-audit` currently ignores PYSEC-2026-1325 in `ecdsa` (pulled in by
-python-jose). Upstream ships no fix, and it is unreachable here because JWTs
-use HS256 only — revisit if `auth.ALGORITHM` ever becomes an EC curve. The
-reasoning is recorded in `.github/workflows/audit.yml`.
+`pip-audit` currently ignores CVE-2026-137940 in Pillow, which has no fixed
+release and only affects `ImageMath`, which nothing here uses. The reasoning is
+recorded in `.github/workflows/audit.yml`; do the same for any other ignore.
 
 ### Continuous integration
 

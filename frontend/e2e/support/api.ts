@@ -154,3 +154,52 @@ export async function getTab(host: SeededUser, tabId: number): Promise<Omit<Seed
 }> {
     return call('GET', `/tabs/${tabId}`, undefined, host.accessToken);
 }
+
+/** Every expense in a group, as the server has it. */
+export async function getGroupExpenses(user: SeededUser, groupId: number): Promise<{
+    description: string;
+    amount: number;
+    kind: string;
+    split_type: string;
+    splits: { user_name: string; amount_owed: number }[];
+}[]> {
+    return call('GET', `/groups/${groupId}/expenses`, undefined, user.accessToken);
+}
+
+/** Who owes what for one expense, by name, in cents. */
+export async function getShares(user: SeededUser, groupId: number, description: string) {
+    const expense = (await getGroupExpenses(user, groupId)).find(e => e.description === description);
+    return Object.fromEntries((expense?.splits ?? []).map(s => [s.user_name, s.amount_owed]));
+}
+
+/** Where the link in the last password reset email to this address points. */
+export async function getResetPath(email: string): Promise<string> {
+    const { path } = await call<{ path: string }>(
+        'GET', `/e2e/reset-link?email=${encodeURIComponent(email)}`,
+    );
+    return path;
+}
+
+/** An equal split of a bill between its payer and one guest, amount in cents. */
+export async function addExpenseWithGuest(
+    payer: SeededUser, groupId: number, description: string, amountCents: number, guestId: number,
+): Promise<void> {
+    const half = amountCents / 2;
+    await call('POST', '/expenses', {
+        description,
+        amount: amountCents,
+        currency: 'USD',
+        date: new Date().toISOString().slice(0, 10),
+        payer_id: payer.id,
+        group_id: groupId,
+        split_type: 'EQUAL',
+        splits: [
+            { user_id: payer.id, amount_owed: half, is_guest: false },
+            { user_id: guestId, amount_owed: half, is_guest: true },
+        ],
+    }, payer.accessToken);
+}
+
+export async function deleteGroup(owner: SeededUser, groupId: number): Promise<void> {
+    await call('DELETE', `/groups/${groupId}`, undefined, owner.accessToken);
+}
