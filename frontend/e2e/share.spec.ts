@@ -1,4 +1,4 @@
-import { addExpenseWithGuest, createGroup, createUser, makeGroupPublic } from './support/api';
+import { addExpenseWithGuest, createGroup, createUser, getSignupPath, makeGroupPublic } from './support/api';
 import { pickSegment, showGroupSection } from './support/app';
 import { expect, test } from './support/fixtures';
 
@@ -20,9 +20,13 @@ test.describe('Following a share link', () => {
         await page.getByRole('button', { name: /Bob.*that's me/ }).click();
 
         await page.getByLabel('Full name').fill('Robert Real');
-        await page.getByLabel('Email address').fill(`robert.${Date.now()}.${test.info().project.name}@example.com`);
+        const email = `robert.${Date.now()}.${test.info().project.name}@example.com`;
+        await page.getByLabel('Email address').fill(email);
         await page.getByLabel('Password', { exact: true }).fill('correct-horse-9');
         await page.getByRole('button', { name: /^(register|create|sign up)/i }).click();
+        await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+        await page.goto(await getSignupPath(email));
+        await page.getByRole('button', { name: 'Confirm and sign in' }).click();
 
         // Straight into the group, as a member, holding what Bob owed.
         await expect(page).toHaveURL(`/groups/${group.id}`);

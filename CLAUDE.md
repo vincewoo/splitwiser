@@ -12,7 +12,7 @@ Splitwiser is a Splitwise clone for expense splitting among friends and groups. 
 
 **Main Application:**
 - `backend/main.py` - FastAPI app initialization and router registration
-- `backend/models.py` - SQLAlchemy models: User, Group, GroupMember, Friendship, Expense, ExpenseSplit, GuestMember, RefreshToken, ExpenseItem, ExpenseItemAssignment, Tab, TabItem, TabParticipant, TabItemClaim
+- `backend/models.py` - SQLAlchemy models: User, Group, GroupMember, Friendship, Expense, ExpenseSplit, GuestMember, RefreshToken, PendingRegistration, ExpenseItem, ExpenseItemAssignment, Tab, TabItem, TabParticipant, TabItemClaim
 - `backend/schemas.py` - Pydantic schemas for request/response validation
 - `backend/auth.py` - JWT token creation and password hashing
 - `backend/database.py` - SQLite database configuration
@@ -35,6 +35,7 @@ Splitwiser is a Splitwise clone for expense splitting among friends and groups. 
 - `backend/utils/validation.py` - Split validation, participant verification
 - `backend/utils/splits.py` - Split calculation logic (equal, exact, percentage, shares, itemized)
 - `backend/utils/display.py` - Display name helpers for guests and claimed users
+- `backend/utils/guest_claim.py` - Claiming a guest's seat while opening an account from a share link, by password or Google
 - `backend/utils/guest_merge.py` - Folding a guest's history onto a user id, shared by claiming and owner-driven merging; sums colliding splits so one person never ends up twice on one expense
 - `backend/utils/email.py` - Brevo API email service for transactional emails
 - `backend/utils/summary.py` - Consumption aggregation primitive
@@ -277,8 +278,10 @@ ALTER TABLE table_name ADD COLUMN column_name TYPE DEFAULT 'value';
 ## API Endpoints
 
 ### Authentication
-- `POST /register` - User registration
-- `POST /token` - Login (OAuth2 form: username=email, password)
+- `POST /register` - User registration. With email configured it creates no user: it saves a `PendingRegistration`, emails a link and returns 202. Without, it opens the account and returns tokens
+- `POST /register/confirm` - Open the account from the emailed token and sign in
+- `POST /register/resend` - Another link, authenticated by the email and password typed at sign-up
+- `POST /token` - Login (OAuth2 form: username=email, password). 403 means the password is right but the sign-up is unconfirmed
 - `POST /auth/refresh` - Exchange refresh token for new access token
 - `POST /auth/logout` - Revoke refresh token
 - `GET /users/me` - Current user info
@@ -356,6 +359,7 @@ Public (no auth, rate-limited):
 - ExpenseSplit: `is_guest`
 - GuestMember: `claimed_by_id`, `managed_by_id`, `managed_by_type`
 - RefreshToken: `token_hash`, `expires_at`, `revoked`
+- PendingRegistration: `email`, `hashed_password`, `full_name`, `claim_guest_id`, `share_link_id`, `token_hash`, `expires_at` (deleted once confirmed)
 - ExpenseItem: `description`, `price`, `is_tax_tip`
 - ExpenseItemAssignment: `user_id`, `is_guest`, `expense_guest_id` (an ad-hoc guest is named by this alone; its id overlaps user ids, so never by `user_id`)
 - Tab: `share_token`, `token_expires_at`, `revoked`, `status`, `tax`, `tip`, `total`, `expense_id`, `payer_id` (a user, set at close), `payer_participant_id` (a seat, nameable while open — how an off-app payer is recorded), `closed_at`

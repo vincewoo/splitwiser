@@ -62,8 +62,10 @@ async function call<T>(
 
 export async function createUser(name: string, password = 'correct-horse-9'): Promise<SeededUser> {
     const email = uniqueEmail(name);
+    await call('POST', '/register', { email, password, full_name: name });
+    const token = (await getSignupPath(email)).split('/').pop();
     const tokens = await call<{ access_token: string; refresh_token: string }>(
-        'POST', '/register', { email, password, full_name: name },
+        'POST', '/register/confirm', { token },
     );
     const me = await call<{ id: number }>('GET', '/users/me', undefined, tokens.access_token);
     return {
@@ -170,6 +172,14 @@ export async function getGroupExpenses(user: SeededUser, groupId: number): Promi
 export async function getShares(user: SeededUser, groupId: number, description: string) {
     const expense = (await getGroupExpenses(user, groupId)).find(e => e.description === description);
     return Object.fromEntries((expense?.splits ?? []).map(s => [s.user_name, s.amount_owed]));
+}
+
+/** Where the link in the last sign-up email to this address points. */
+export async function getSignupPath(email: string): Promise<string> {
+    const { path } = await call<{ path: string }>(
+        'GET', `/e2e/signup-link?email=${encodeURIComponent(email)}`,
+    );
+    return path;
 }
 
 /** Where the link in the last password reset email to this address points. */

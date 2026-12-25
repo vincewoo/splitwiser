@@ -5,6 +5,7 @@ import Register from './Register';
 import ForgotPasswordPage from './ForgotPasswordPage';
 import ResetPasswordPage from './ResetPasswordPage';
 import VerifyEmailPage from './VerifyEmailPage';
+import ConfirmSignupPage from './ConfirmSignupPage';
 import { AuthProvider, useAuth } from './AuthContext';
 import { ThemeProvider } from './ThemeContext';
 import { SyncProvider } from './contexts/SyncContext';
@@ -71,6 +72,7 @@ function App() {
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
               <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
               <Route path="/verify-email/:token" element={<VerifyEmailPage />} />
+              <Route path="/confirm-signup/:token" element={<ConfirmSignupPage />} />
 
               {/*
                 * Protected routes render inside the shell, which stays mounted

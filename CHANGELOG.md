@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **Email confirmation at sign-up**: registering with an email and password now
+  sends a link, and the account opens when that link is confirmed, so nobody can
+  hold an account under somebody else's address. Existing accounts are
+  unaffected, and a server with no email service signs people up as before.
 - **Pull to refresh**: drag down from the top of any screen on mobile to
   refresh it. The installed app owns the viewport, so the browser's own
   pull-to-refresh never fired.

@@ -877,6 +877,57 @@ export const profileApi = {
     },
 };
 
+// ============================================================================
+// Sign-up API
+// ============================================================================
+
+interface SessionTokens {
+    access_token: string;
+    refresh_token: string;
+    claimed_group_id?: number | null;
+}
+
+const postSignup = async (path: string, body: unknown, fallback: string) => {
+    const response = await fetch(`${API_BASE_URL}${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new Error(typeof error.detail === 'string' ? error.detail : fallback);
+    }
+    return response.json();
+};
+
+export const signupApi = {
+    /** Open the account an emailed link was sent for. */
+    confirm: (token: string): Promise<SessionTokens> =>
+        postSignup('/register/confirm', { token }, 'Could not confirm your email.'),
+
+    /** Email another link for a sign-up that is still unconfirmed. */
+    resend: (email: string, password: string): Promise<unknown> =>
+        postSignup('/register/resend', { email, password }, 'Could not send another link.'),
+
+    /**
+     * Sign in with a password. `pending` means the password is right but the
+     * sign-up it belongs to has not been confirmed, so there is no account yet.
+     */
+    signIn: async (
+        email: string,
+        password: string
+    ): Promise<{ pending: true } | { pending: false; tokens: SessionTokens }> => {
+        const body = new FormData();
+        body.append('username', email);
+        body.append('password', password);
+        const response = await fetch(`${API_BASE_URL}/token`, { method: 'POST', body });
+        if (response.status === 403) return { pending: true };
+        if (response.status === 401) throw new Error('Invalid credentials');
+        if (!response.ok) throw new Error('Could not sign in. Please wait a minute and try again.');
+        return { pending: false, tokens: await response.json() };
+    },
+};
+
 // Export a consolidated API object
 export const api = {
     friends: friendsApi,
@@ -884,6 +935,7 @@ export const api = {
     expenses: expensesApi,
     balances: balancesApi,
     profile: profileApi,
+    signup: signupApi,
 };
 
 export default api;

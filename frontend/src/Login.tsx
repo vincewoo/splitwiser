@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { usePageTitle } from './hooks/usePageTitle';
-import { getApiUrl } from './api';
 import { GoogleSignInButton } from './components/auth/GoogleSignInButton';
+import { ConfirmEmailNotice } from './components/auth/ConfirmEmailNotice';
+import { api } from './services/api';
+import { getErrorMessage } from './utils/errors';
 import { safeReturnTo } from './utils/safeReturnTo';
+import { startSession } from './utils/startSession';
 import AuthCard, { PasswordToggle } from './layouts/AuthCard';
 import { Button, Field, Notice } from './components/ui';
 
@@ -13,6 +16,8 @@ const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  // Right password, but the sign-up behind it was never confirmed
+  const [needsConfirming, setNeedsConfirming] = useState(false);
 
   // Set dynamic page title
   usePageTitle('Login');
@@ -28,10 +33,7 @@ const Login = () => {
     refresh_token: string;
     account_linked: boolean;
   }) => {
-    localStorage.setItem('token', response.access_token);
-    localStorage.setItem('refreshToken', response.refresh_token);
-    // Full reload so AuthProvider's mount-time effect rehydrates the user from the freshly-stored token.
-    window.location.href = returnTo;
+    startSession(response, returnTo);
   };
 
   const handleGoogleError = (errorMessage: string) => {
@@ -44,29 +46,29 @@ const Login = () => {
     setIsLoading(true);
 
     try {
-      const formData = new FormData();
-      formData.append('username', email);
-      formData.append('password', password);
-
-      const response = await fetch(getApiUrl('token'), {
-        method: 'POST',
-        body: formData,
-      });
-
-      if (!response.ok) {
-        throw new Error('Login failed');
+      const result = await api.signup.signIn(email, password);
+      if (result.pending) {
+        setNeedsConfirming(true);
+      } else {
+        startSession(result.tokens, returnTo);
       }
-
-      const data = await response.json();
-      localStorage.setItem('token', data.access_token);
-      localStorage.setItem('refreshToken', data.refresh_token);
-      window.location.href = returnTo;
-    } catch {
-      setError('Invalid credentials');
+    } catch (err) {
+      setError(getErrorMessage(err) || 'Could not sign in. Please try again.');
     } finally {
       setIsLoading(false);
     }
   };
+
+  if (needsConfirming) {
+    return (
+      <ConfirmEmailNotice
+        email={email}
+        password={password}
+        returnTo={returnTo}
+        onBack={() => setNeedsConfirming(false)}
+      />
+    );
+  }
 
   return (
     <AuthCard title="Sign in" centered>

@@ -29,6 +29,14 @@ Secure authentication with short-lived access tokens and long-lived refresh toke
 
 ## Authentication Flow
 
+**Sign-up with email and password:**
+```
+1. POST /register saves a pending registration, emails a link, returns 202
+2. The link opens /confirm-signup/<token>, which waits for a button press
+3. POST /register/confirm creates the user (already verified), claims their
+   guest seat if they came from a share link, and returns both tokens
+```
+
 **Login:**
 ```
 1. POST /token with credentials
@@ -60,7 +68,16 @@ Secure authentication with short-lived access tokens and long-lived refresh toke
 
 **Email addresses:** matched without regard to case, and stored in lower case for new accounts (`utils/validation.py`). Where two older accounts differ only by case, an exact match wins. The access token's address is always matched exactly.
 
-**Linking Google to an existing account:** registration does not verify the address, so whoever set the password may not own it. If the email was unverified, linking removes the password, revokes every refresh token and voids pending reset and change-of-email links; the owner can set a new password with *Forgot password*. A verified account keeps its password and both ways in work. An access token issued before the link still lasts out its 30 minutes.
+**Unconfirmed sign-ups** live in `pending_registrations`, not `users`, so an address nobody has proved they own is not an account: it cannot sign in, be added as a friend or claim a guest seat, and it does not stop the real owner signing up.
+- An address can have several at once, each with its own link and password. The first one confirmed becomes the account and the rest are deleted. Links last 24 hours; expired rows are cleared at the next sign-up.
+- `POST /token` with the right password for one answers `403`, which the client shows as "Check your email"; a wrong password is the usual `401`.
+- `POST /register/resend` takes the same email and password and sends another link. Earlier links keep working. One address is sent at most 5 links an hour, whoever asks.
+- The email repeats nothing typed at sign-up, since anyone can have it sent to anyone. The page waits for a press because mail scanners open links by themselves.
+- If the email cannot be sent, sign-up answers `503` and nothing is saved.
+- **No email service configured:** the account opens straight away, unverified, as `POST /register` always did (200 with tokens).
+- **Accounts opened before this existed** are untouched: unverified ones sign in as usual and can verify from account settings.
+
+**Linking Google to an existing account:** accounts opened before sign-up confirmed the address, or on a server without email, may not belong to whoever set the password. If the email was unverified, linking removes the password, revokes every refresh token and voids pending reset and change-of-email links; the owner can set a new password with *Forgot password*. A verified account keeps its password and both ways in work. An access token issued before the link still lasts out its 30 minutes.
 
 ## Security Benefits
 - Access tokens short-lived (minimizes attack window)
@@ -111,17 +128,22 @@ Splitwiser supports transactional emails via Brevo API (optional feature).
    - Security notification to alert user
    - Sent via `send_password_changed_notification()`
 
-3. **Email Verification**
+3. **Sign-up Confirmation**
+   - Sent when someone registers with an email and password
+   - Contains the link that opens the account (expires in 24 hours)
+   - Sent via `send_signup_confirmation_email()`
+
+4. **Email Verification**
    - Sent when user changes email address
    - Contains verification link (expires in 24 hours)
    - Sent via `send_email_verification_email()`
 
-4. **Email Change Notification**
+5. **Email Change Notification**
    - Security alert sent to old email address
    - Notifies user of email change
    - Sent via `send_email_change_notification()`
 
-5. **Friend Request Notification**
+6. **Friend Request Notification**
    - Sent when someone sends you a friend request
    - Contains link to view pending requests
    - Sent via `send_friend_request_email()`
@@ -132,7 +154,7 @@ Splitwiser supports transactional emails via Brevo API (optional feature).
 - `BREVO_API_KEY` - Your Brevo API key
 - `FROM_EMAIL` - Verified sender email in Brevo
 - `FROM_NAME` - Sender display name (default: "Splitwiser")
-- `FRONTEND_URL` - Base URL for email links
+- `FRONTEND_URL` - Base URL for email links (falls back to `CLIENT_URL`). Must be right: with email on, nobody can sign up through a link that points nowhere
 
 **Configuration Check:**
 ```python
