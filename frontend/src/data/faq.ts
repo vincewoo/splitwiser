@@ -130,8 +130,20 @@ export const FAQ_SECTIONS: FAQSection[] = [
                 question: 'What kinds of receipt can I use?',
                 answer: [
                     'JPEG, PNG and WebP images, and PDFs of up to 10 pages, no larger than 10 MB. All the pages of a PDF are read as one receipt.',
+                ],
+            },
+            {
+                question: 'How do I scan a long receipt?',
+                answer: [
+                    'Photograph it in parts:',
                     '',
-                    'Scanning a second time replaces the lines from the first scan. If a photo misses part of a long receipt, add the missing items by hand.',
+                    '1. Take a photo of the first part and tap "Read".',
+                    '2. Tap "Scan another part", then photograph and read the next one. Repeat until you have the whole receipt.',
+                    '3. If a line may be in both photos, Splitwiser points it out so you can remove or keep it.',
+                    '',
+                    'Scanning again from the expense form also adds to the lines already there. To replace them instead, pick "Start over" before you read the photo.',
+                    '',
+                    'Only one photo is saved with the bill: the one showing the total, or the first if none does.',
                 ],
             },
             {
