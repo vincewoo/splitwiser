@@ -1,4 +1,5 @@
-import { createGroup, createUser } from './support/api';
+import { readFile } from 'node:fs/promises';
+import { addEqualExpense, addExpenseWithGuest, createGroup, createUser, getShares } from './support/api';
 import { isMobileLayout, showGroupSection } from './support/app';
 import { expect, test } from './support/fixtures';
 
@@ -91,5 +92,45 @@ test.describe('Groups', () => {
         await theirPage.goto('/groups');
         await expect(theirPage.getByRole('button', { name: /Climbing/ }).first()).toBeVisible();
         await context.close();
+    });
+
+    test('the owner merges a guest into the account that person joined with', async ({ page, signIn, usable }) => {
+        const owner = await createUser('Gail Merger');
+        const bob = await createUser('Bobby Tables');
+        const group = await createGroup(owner, 'Road Trip', { members: [bob], guests: ['Bob'] });
+        await addExpenseWithGuest(owner, group.id, 'Fuel', 6000, group.guestIds.Bob);
+        await signIn(owner, `/groups/${group.id}`);
+        await showGroupSection(page, 'People');
+
+        await page.getByRole('button', { name: 'Manage Bob · guest' }).click();
+        const sheet = page.getByRole('dialog');
+        await sheet.getByLabel('Which account is Bob').selectOption({ label: 'Bobby Tables' });
+        await sheet.getByRole('button', { name: 'Merge', exact: true }).click();
+        await expect(sheet.getByText(/cannot be undone/)).toBeVisible();
+        await usable();
+        await sheet.getByRole('button', { name: 'Merge', exact: true }).click();
+
+        await expect(page.getByRole('button', { name: 'Manage Bob · guest' })).toHaveCount(0);
+        expect(await getShares(owner, group.id, 'Fuel')).toEqual({ 'Gail Merger': 3000, 'Bobby Tables': 3000 });
+    });
+
+    test('the balance sheet downloads as a CSV that reconciles', async ({ page, signIn }) => {
+        test.skip(isMobileLayout(page), 'Only the desktop layout offers the export');
+        const owner = await createUser('Gail Sheet');
+        const friend = await createUser('Frankie Sheet');
+        const group = await createGroup(owner, 'Ledger', { members: [friend] });
+        await addEqualExpense(owner, group.id, 'Tickets', 5000, [friend]);
+        await signIn(owner, `/groups/${group.id}`);
+        await showGroupSection(page, 'Balances');
+
+        const downloading = page.waitForEvent('download');
+        await page.getByRole('button', { name: 'Export balance sheet (CSV)' }).click();
+        const download = await downloading;
+
+        expect(download.suggestedFilename()).toMatch(/\.csv$/);
+        const csv = await readFile(await download.path(), 'utf8');
+        expect(csv).toContain('Tickets');
+        expect(csv).toContain('CHECKS');
+        expect(csv).not.toMatch(/\bFAIL/);
     });
 });

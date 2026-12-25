@@ -24,7 +24,8 @@ Playwright starts both servers itself and stops them afterwards:
   with a fresh SQLite file each run, rate limits off, and outbound calls
   stubbed. Exchange rates use the static fallback, and receipt scanning returns
   a fixed three-line bill (Burger $15, Fries $5, Salad $12, tax $3.20) whatever
-  image is uploaded.
+  image is uploaded. Password reset links are kept in memory for the test to
+  collect (`getResetPath`); no other email is sent.
 - **Frontend:** the Vite dev server on port **5174**, pointed at 8765 by
   `VITE_API_PORT`.
 
@@ -54,9 +55,11 @@ listening on those ports are reused, which makes repeated runs faster.
 
 | File | Covers |
 |---|---|
-| `auth.spec.ts` | Register, sign in, a wrong password, protected routes, log out |
-| `groups.spec.ts` | Create a group, add a guest, add a member who then sees it |
-| `expenses.spec.ts` | Add, edit, delete; balances follow without a reload |
+| `auth.spec.ts` | Register, sign in, a wrong password, protected routes, reset a password, log out |
+| `groups.spec.ts` | Create a group, add a guest, add a member who then sees it, merge a guest, export the CSV |
+| `expenses.spec.ts` | Add, edit, delete; balances follow without a reload; percentage and itemized splits, money received |
+| `offline.spec.ts` | Add offline, reconnect with an expired sign-in, a change the server refuses |
+| `share.spec.ts` | Claim a guest's seat by signing up, join with an account, a dead link |
 | `settle.spec.ts` | Pay the suggested amount, pay part of it, see who owes you |
 | `tabs.spec.ts` | Scan, open a tab, a guest claims on their own phone, close |
 | `screens.spec.ts` | Every route, with lived-in data, through `usable()` |

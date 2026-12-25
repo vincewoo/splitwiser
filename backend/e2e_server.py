@@ -1,15 +1,17 @@
 """
 Run the real API for the Playwright end-to-end suite (frontend/e2e).
 
-This is the app from ``main.py``, unchanged in every route, with the same three
-adjustments the pytest suite makes in ``tests/conftest.py``:
+This is the app from ``main.py``, unchanged in every route, with the same kind of
+adjustments the pytest suite makes:
 
 * a throwaway SQLite file, deleted on start, so every run begins empty;
 * rate limits off, since the suite signs up a fresh user per test from one IP
   and the auth limiter allows five requests a minute;
 * outbound calls stubbed: Frankfurter is made unreachable, so exchange rates
   take the static fallback every developer already gets offline, and receipt
-  scanning returns a fixed bill instead of calling an LLM.
+  scanning returns a fixed bill instead of calling an LLM;
+* password reset links kept in memory instead of emailed, and handed to the test
+  that asked for one by ``GET /e2e/reset-link``. Every other email stays off.
 
 Never run this against a real database: it deletes the file it is given.
 
@@ -67,6 +69,7 @@ def main() -> None:
     database.SessionLocal.configure(bind=database.engine)
 
     import routers.ocr
+    import routers.password_recovery
     import utils.currency
     from main import app
     from routers.tabs import public_tab_rate_limiter, tab_join_rate_limiter
@@ -115,6 +118,23 @@ def main() -> None:
         }
 
     routers.ocr.parse_receipt = fixed_receipt
+
+    reset_tokens: dict[str, str] = {}
+
+    async def keep_reset_token(user_email: str, user_name: str, reset_token: str):
+        reset_tokens[user_email] = reset_token
+        return True
+
+    async def skip_notice(**_kwargs):
+        return True
+
+    routers.password_recovery.is_email_configured = lambda: True
+    routers.password_recovery.send_password_reset_email = keep_reset_token
+    routers.password_recovery.send_password_changed_notification = skip_notice
+
+    @app.get("/e2e/reset-link")
+    def reset_link(email: str):
+        return {"path": f"/reset-password/{reset_tokens[email]}"}
 
     uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
 
