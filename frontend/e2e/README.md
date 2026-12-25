@@ -57,6 +57,7 @@ listening on those ports are reused, which makes repeated runs faster.
 | `auth.spec.ts` | Register, sign in, a wrong password, protected routes, log out |
 | `groups.spec.ts` | Create a group, add a guest, add a member who then sees it |
 | `expenses.spec.ts` | Add, edit, delete; balances follow without a reload |
+| `export.spec.ts` | Download a group's balance sheet CSV, on both layouts |
 | `settle.spec.ts` | Pay the suggested amount, pay part of it, see who owes you |
 | `tabs.spec.ts` | Scan, open a tab, a guest claims on their own phone, close |
 | `screens.spec.ts` | Every route, with lived-in data, through `usable()` |

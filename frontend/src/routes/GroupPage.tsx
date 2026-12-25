@@ -397,6 +397,31 @@ const GroupPage: React.FC = () => {
         </div>
     );
 
+    /* Right beside the number people query, on both layouts, since "how was
+       this worked out" is asked about this screen. */
+    const exportAction = (
+        <>
+            <Button
+                variant="ghost"
+                block
+                icon={<DownloadSimple size={15} />}
+                onClick={exportCsv}
+                disabled={isExporting}
+                className="mt-2 max-lg:min-h-[42px]"
+            >
+                {isExporting ? 'Preparing CSV…' : 'Export balance sheet (CSV)'}
+            </Button>
+            {exportError && (
+                <div
+                    role="alert"
+                    className="mt-2 text-xs text-sw-negative text-center"
+                >
+                    {exportError}
+                </div>
+            )}
+        </>
+    );
+
     /*
      * Balances and spending answer different questions off the same expenses:
      * balances net to zero and go quiet once everyone has settled, spending
@@ -433,26 +458,7 @@ const GroupPage: React.FC = () => {
                     >
                         Simplify debts
                     </Button>
-                    {/* Right beside the number people query, since "how was
-                        this worked out" is asked about this screen. */}
-                    <Button
-                        variant="ghost"
-                        block
-                        icon={<DownloadSimple size={15} />}
-                        onClick={exportCsv}
-                        disabled={isExporting}
-                        className="mt-2"
-                    >
-                        {isExporting ? 'Preparing CSV…' : 'Export balance sheet (CSV)'}
-                    </Button>
-                    {exportError && (
-                        <div
-                            role="alert"
-                            className="mt-2 text-xs text-sw-negative text-center"
-                        >
-                            {exportError}
-                        </div>
-                    )}
+                    {exportAction}
                 </>
             ) : (
                 <SummarySection groupId={id} currentUserId={user?.id ?? null} refreshGeneration={refreshGeneration} />
@@ -720,6 +726,7 @@ const GroupPage: React.FC = () => {
                     <div className="pt-3">
                         <div className="flex justify-end mb-3">{currencyToggle}</div>
                         <GroupBalanceBars balances={balances} currentUserId={user?.id} />
+                        {exportAction}
                     </div>
                 )}
                 {mobileTab === 'spending' && (
